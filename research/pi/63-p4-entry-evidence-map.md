@@ -44,8 +44,8 @@ All non-Pi P4 entry-gate implementation/lab-repeat items are closed or
 dispositioned as of 2026-12-19:
 
 1. **Ongoing maintenance:** Trivy scan refresh due at DB rollover
-   `2026-12-28T01:17:07Z` (DB `a109e73f…`), and allowance expiry `2026-12-31`
-   renewal decision.
+   `2026-12-28T01:17:07Z` (DB `a109e73f…`), and allowance expiry `2027-01-08`
+   renewal decision (extended 2026-12-27).
 2. **Conditional (reopens only on Pi adoption):** Packet 64 (Pi
    output-path redactor/exception paths) remains deferred until a Pi
    integration consumer exists (owner decisions 2026-12-17, 2026-12-19)

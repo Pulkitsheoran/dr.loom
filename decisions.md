@@ -3581,7 +3581,8 @@ endpoint `POST /api/v1/chat/completions`,
 fixture-only chat calls (max output 2000 tokens/call), local cost-tokens
 budget cap **1,000,000,000** tokens for the allowance period (raised
 from 200,000 by owner instruction 2026-12-14), expiry
-**2026-12-31T00:00:00Z** (extended from 2026-12-20 by owner decision
+**2027-01-08T00:00:00Z** (extended from 2026-12-31 by owner decision
+2026-12-27; earlier extended from 2026-12-20 by owner decision
 2026-12-16). Dec 14 batch evidence was gathered under the predecessor
 model and is not retroactively restated.
 **Real-cost repeats executed 2026-12-16:** 8 baseline lanes × 3 reps
