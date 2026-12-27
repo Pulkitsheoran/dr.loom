@@ -3006,6 +3006,15 @@ unfixed HIGH named exception joins the manifest `9f233466…` list:
 `CVE-2026-91094` (dpkg). Mechanical extension under unchanged
 Decision 1 policy. Review date 2027-01-11 unchanged.
 
+**Scan refresh 2026-12-27:** DB `a109e73f…` (`UpdatedAt
+2026-12-27T01:17:07Z`, `NextUpdate 2026-12-28T01:17:07Z`), 229 findings
+against manifest `0cdf75fb…` (CRITICAL 1, HIGH 11, MEDIUM 110, LOW 97,
+UNKNOWN 10), 0 fixable — +2 new unfixed MEDIUM (`CVE-2026-120664` in
+`libssl3`/`openssl`) and 2 unfixed MEDIUM→HIGH reclassifications
+(`CVE-2026-146838` in `libc-bin`/`libc6`, joining named HIGH exceptions).
+Decision 1 bar still passes (0 fixable); reliance extends to this DB
+(supersedes `0f2f1ad7…`). Review date 2027-01-11 unchanged.
+
 **Scan refresh 2026-12-20:** DB `0f2f1ad7…` (`UpdatedAt
 2026-12-20T01:19:43Z`, `NextUpdate 2026-12-21T01:19:43Z`), 227 findings
 against manifest `0cdf75fb…` (CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97,

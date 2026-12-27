@@ -44,5 +44,5 @@ disposition following AI advisory draft
 
 ## Recurring maintenance (not G4 design blockers)
 
-- **Trivy DB freshness:** DB `0f2f1ad7…` (`227` findings, `0` fixable against rootfs `0cdf75fb…`, `NextUpdate 2026-12-21T01:19:43Z`; supersedes `caf653d5…`).
+- **Trivy DB freshness:** DB `a109e73f…` (`229` findings, `0` fixable against rootfs `0cdf75fb…`, `NextUpdate 2026-12-28T01:17:07Z`; supersedes `0f2f1ad7…`; +2 unfixed MEDIUM `CVE-2026-120664`, 2 unfixed MEDIUM→HIGH `CVE-2026-146838`).
 - **Provider allowance expiry:** OpenRouter fixture allowance expires `2026-12-31T00:00:00Z`.
