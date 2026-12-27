@@ -810,6 +810,58 @@ packet ahead of explicit human sign-off on `G4-20261220-01-AI-01`:
   R-003/R-004/R-005 tracked into P5/pre-pilot; `CVE-2026-146838` review date
   `2027-01-11` preserved; and **finalized upon merge of
   `chore/trivy-refresh-2026-12-27`**. P5 kickoff remains a separate action.
+  **G4 CLOSED 2026-12-27** for the bundle-only `systemd --user` staging
+  profile upon merge of PR #59 (`5d1fe24`, CI green on Bun `1.5.0`).
+
+### P5 Slice 1 — operator hardening, R-003/R-005 fixes, and runbooks (active)
+
+1. **Objective and scope.** Begin **P5 — Operator experience and production
+   hardening** ([ROADMAP.md](ROADMAP.md#L660-L695)) with the recommended
+   sequence: **Slice 1 (this branch)** = ops hardening, R-003/R-005 fixes from
+   G4 review `G4-20261220-01-AI-01`, and operator runbooks (`docs/runbooks.md`);
+   **Slice 2** = read-only operator projections / local dashboard (zero write
+   authority); **Slice 3** = install/upgrade/storage-failure drills & G5
+   closure packet. Production-like pilot remains separately owner-authorized.
+   Zero schema migrations or new dependencies.
+2. **Environment and upstream.** Baseline `master` at `5d1fe24` (PR #59); CI
+   and host1 Bun `1.5.0` (pinned container rootfs `0cdf75fb…` stays at `1.4.4`
+   until rebuilt); coverage baseline **334 pass / 0 fail / 3837 expect()**
+   (**`96.94%` funcs / `93.65%` lines**; `src/deploy-systemd.ts`
+   `100.00% / 98.68%`, `src/deploy.ts` `98.18% / 95.52%`).
+3. **Architecture and file manifest.**
+   - `src/cli.ts` — expose exact non-sensitive `src/deploy.ts` refusal
+     messages (**R-003**: prod self-auth, environment separation, stale/mismatch
+     manifest at verify, artifact hash/bytes conflicts, migration/irreversible
+     refusals).
+   - `src/deploy.ts` — reject `verifyDeploy` and `authorizeDeploy` on already
+     terminal chains (**R-005** hygiene).
+   - `src/deploy-systemd.ts` — cancel/drain `res.body` in `defaultProbe`
+     (**R-005** hygiene).
+   - `docs/runbooks.md` *(new)* — concise operator runbook covering runtime
+     pins, backup/restore, kill/reset, `loom deploy` five gates + rollback +
+     reconcile (explicitly covering **R-004** symlink-before-restart recovery),
+     and recurring maintenance (Trivy DB, OpenRouter allowance,
+     `CVE-2026-146838` review date `2027-01-11`).
+   - `tests/deploy-cli.test.ts`, `tests/deploy.test.ts`,
+     `tests/deploy-systemd.test.ts` — red-before-green tests covering R-003 and
+     R-005.
+4. **Test matrix.** CLI subprocess assertions verifying exact redacted reasons
+   on `prod` self-auth, environment separation, and verify manifest mismatch
+   (zero raw host paths); unit tests proving `verifyDeploy`/`authorizeDeploy`
+   throw on terminal chains; `defaultProbe` cancels response body without
+   leaking or breaking `res.ok` return value.
+5. **Security and observability.** Only static, path-free error messages are
+   added to `src/cli.ts`'s safe error list; `docs/runbooks.md` contains no
+   internal IPs, hostnames, usernames, or credentials.
+6. **Blast radius and rollback.** Minimal targeted edits to `src/cli.ts`,
+   `src/deploy.ts`, `src/deploy-systemd.ts`, tests, and new `docs/runbooks.md`;
+   no schema or CLI flag changes. Reverts cleanly.
+7. **Definition of done.** Spec-first commit, red-before-green tests,
+   `bun run fmt && bun run lint`, `bun run check`, `bun test --coverage`
+   (>= `96.94%` funcs / `93.65%` lines), `bun run drill`,
+   `bun tests/evals/p4-deploy-golden.ts`, ungated `p4-staging-deploy.ts`,
+   `bun audit`, `gitleaks` (`dir` + `git`), `git diff --check`, >=5 atomic
+   Conventional Commits.
 
 ### P3 / G3 preparation — draft, awaiting activation
 
