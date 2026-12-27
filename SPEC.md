@@ -863,6 +863,24 @@ packet ahead of explicit human sign-off on `G4-20261220-01-AI-01`:
    `bun audit`, `gitleaks` (`dir` + `git`), `git diff --check`, >=5 atomic
    Conventional Commits.
 
+**P5 Slice 1 implementation record (2026-12-27, `feat/p5-ops-hardening`):**
+implemented in spec-first + red-before-green order: safe R-003 deploy refusal
+diagnostics (`src/cli.ts`), R-005 terminal-chain guards in
+`verifyDeploy`/`authorizeDeploy` (`src/deploy.ts`) and `res.body.cancel()` in
+`defaultProbe` (`src/deploy-systemd.ts`), tests (`482eeb8`), and
+`docs/runbooks.md` (incl. R-004 symlink-before-restart recovery guidance and
+recurring maintenance schedule).
+Verified on Bun `1.5.0`:
+- `bun run fmt && bun run lint` — exit 0 (76 files, Biome).
+- `bun run check` — exit 0 (`tsc --noEmit`).
+- `bun test --coverage` (unsandboxed, Bun `1.5.0`) — exit 0, **337 pass /
+  0 fail / 3854 expect()** across 24 files (**`96.94%` funcs / `93.63%` lines**;
+  `src/deploy-systemd.ts` `100.00% / 98.27%`, `src/deploy.ts` `98.21% /
+  95.57%`; 0.02 pp line-rounding note from `defaultProbe` empty `catch {}`).
+- `bun run drill`, `bun tests/evals/p4-deploy-golden.ts`, ungated
+  `bun tests/evals/p4-staging-deploy.ts` (`skipped: true`), `bun audit` (0
+  vulnerabilities, 14 packages), and `git diff --check` — all exit 0.
+
 ### P3 / G3 preparation — draft, awaiting activation
 
 1. **Objective and scope.** PR #8 merged at
