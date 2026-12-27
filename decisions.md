@@ -3006,6 +3006,15 @@ unfixed HIGH named exception joins the manifest `9f233466…` list:
 `CVE-2026-91094` (dpkg). Mechanical extension under unchanged
 Decision 1 policy. Review date 2027-01-11 unchanged.
 
+**Scan refresh 2026-12-27:** DB `a109e73f…` (`UpdatedAt
+2026-12-27T01:17:07Z`, `NextUpdate 2026-12-28T01:17:07Z`), 229 findings
+against manifest `0cdf75fb…` (CRITICAL 1, HIGH 11, MEDIUM 110, LOW 97,
+UNKNOWN 10), 0 fixable — +2 new unfixed MEDIUM (`CVE-2026-120664` in
+`libssl3`/`openssl`) and 2 unfixed MEDIUM→HIGH reclassifications
+(`CVE-2026-146838` in `libc-bin`/`libc6`, joining named HIGH exceptions).
+Decision 1 bar still passes (0 fixable); reliance extends to this DB
+(supersedes `0f2f1ad7…`). Review date 2027-01-11 unchanged.
+
 **Scan refresh 2026-12-20:** DB `0f2f1ad7…` (`UpdatedAt
 2026-12-20T01:19:43Z`, `NextUpdate 2026-12-21T01:19:43Z`), 227 findings
 against manifest `0cdf75fb…` (CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97,
@@ -3572,7 +3581,8 @@ endpoint `POST /api/v1/chat/completions`,
 fixture-only chat calls (max output 2000 tokens/call), local cost-tokens
 budget cap **1,000,000,000** tokens for the allowance period (raised
 from 200,000 by owner instruction 2026-12-14), expiry
-**2026-12-31T00:00:00Z** (extended from 2026-12-20 by owner decision
+**2027-01-08T00:00:00Z** (extended from 2026-12-31 by owner decision
+2026-12-27; earlier extended from 2026-12-20 by owner decision
 2026-12-16). Dec 14 batch evidence was gathered under the predecessor
 model and is not retroactively restated.
 **Real-cost repeats executed 2026-12-16:** 8 baseline lanes × 3 reps
@@ -3808,9 +3818,42 @@ user-service staging adapter merged in PR #55 (`8b020e9`).
    (R-002) passed on `109ad41` (`0c37b5372199…`, unit `active`, HTTP 200).
    G4 closure awaits explicit owner disposition following AI review draft
    `G4-20261220-01-AI-01` (`research/reviews/2026-12-20-p4-g4-gate-109ad41.md`).
-3. **Option C (deferred):** G4 is scoped to **bundle-only** swaps for the first
+3. **G4 closure packet maintenance update (2026-12-27,
+   `chore/trivy-refresh-2026-12-27`):** owner directed bumping CI/host Bun to
+   `1.5.0` (verified green across 334 tests; pinned container rootfs
+   `0cdf75fb…` stays at Bun `1.4.4` until rebuilt so rootfs manifest and scan
+   basis remain intact), extending the OpenRouter fixture allowance to
+   `2027-01-08T00:00:00Z`, and folding the `2026-12-27` Trivy DB refresh
+   (`a109e73f…`, 229 findings, 0 fixable, +2 unfixed MEDIUM `CVE-2026-120664`,
+   2 unfixed MEDIUM→HIGH `CVE-2026-146838`) into the G4 closure packet. On
+   2026-12-27, Ishan Singh approved `G4-20261220-01-AI-01` for candidate
+   `109ad41…`, confirming R-003/R-004/R-005 (Low) deferred to P5 / pre-pilot
+   hardening and acknowledging the 2 reclassified unfixed HIGH
+   `CVE-2026-146838` (`libc-bin`/`libc6`) findings as named exceptions for
+   review by 2027-01-11.
+4. **Option C (deferred):** G4 is scoped to **bundle-only** swaps for the first
    supported target profile; real app SQLite migration/backup-restore adapters
    remain deferred until a target profile ships app schema migrations.
+
+**G4 closure approval — 2026-12-27 (owner-approved, effective upon merge of
+`chore/trivy-refresh-2026-12-27`):** owner approved closing **G4** under five
+binding conditions:
+1. **Explicit scope:** bundle-only `systemd --user` staging profile; **Option C**
+   app-schema migrations remain deferred.
+2. **No production extension:** closure grants zero production authority; a
+   production-like pilot still needs separate explicit owner authorization.
+3. **Track LOW findings into P5 / pre-pilot:** CLI `promote`, unused `confirm
+   --artifact-root`, missing safe deploy diagnostics (**R-003**);
+   symlink-before-restart runbook wording and `fixture:`/`synthetic: true`
+   retirement (**R-004**); future multi-store `deriveCurrentDeployHash` scoping,
+   terminal `verify`/`authorize` hygiene, and `defaultProbe` body drain
+   (**R-005**).
+4. **Preserve CVE exception review date:** `2027-01-11` for the 2 reclassified
+   unfixed HIGH `CVE-2026-146838` findings (`libc-bin`/`libc6`).
+5. **Merge before finalizing:** merge `chore/trivy-refresh-2026-12-27` (Bun
+   `1.5.0`, OpenRouter allowance extension to `2027-01-08T00:00:00Z`, Trivy DB
+   `a109e73f…` refresh, and report disposition `6c7e953`) before the G4 closure
+   statement is final. P5 kickoff remains a separate action after merge.
 
 **Context & Problem Statement:** With P4 entry-gate items closed/dispositioned
 (PR #53, `81f9eb3`), T-18 requires R-19's five deployment gates, immutable

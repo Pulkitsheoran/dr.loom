@@ -781,6 +781,36 @@ Verified:
   health `cli-v1-ok` (HTTP 200).
 Merged in PR #57 (`109ad41`).
 
+**G4 closure packet maintenance record (2026-12-27,
+`chore/trivy-refresh-2026-12-27`):** folded maintenance into the G4 closure
+packet ahead of explicit human sign-off on `G4-20261220-01-AI-01`:
+- **Bun `1.5.0` CI/template bump** (`.github/workflows/ci.yml`,
+  `.github/ISSUE_TEMPLATE/bug_report.yml`, `ROADMAP.md`): verified under
+  host1 Bun `1.5.0` — `bun run fmt && bun run lint` exit 0 (76 files),
+  `bun run check` exit 0, `bun test --coverage` exit 0 (**334 pass / 0 fail /
+  3837 expect()**, **`96.94%` funcs / `93.65%` lines**), `bun run drill`,
+  `p4-deploy-golden.ts`, ungated `p4-staging-deploy.ts` (`skipped: true`), and
+  `bun audit` (0 vulnerabilities, 14 packages) all exit 0. Pinned container
+  rootfs `0cdf75fb…` (and `tests/fixtures/runner-access-worker.ts`,
+  `tests/evals/runner-domain.ts`) remain at Bun `1.4.4` until rebuilt.
+- **Trivy `0.77.0` DB `a109e73f…`** (`UpdatedAt 2026-12-27T01:17:07Z`,
+  `NextUpdate 2026-12-28T01:17:07Z`, JSON `8bb85b34…`): 229 findings,
+  **0 fixable** (+2 unfixed MEDIUM `CVE-2026-120664`, 2 unfixed MEDIUM→HIGH
+  `CVE-2026-146838` joining named HIGH exceptions for review by `2027-01-11`).
+- **OpenRouter fixture allowance** (`src/gateway.ts`, `decisions.md`):
+  extended to `2027-01-08T00:00:00Z`.
+- **Human disposition & conditional G4 closure (2026-12-27):** Ishan Singh
+  **approved** `G4-20261220-01-AI-01` (`6c7e953`, owner-relayed) for candidate
+  `109ad41…`, confirming R-003/R-004/R-005 (Low) deferred to P5 / pre-pilot
+  hardening and acknowledging the 2 reclassified unfixed HIGH `CVE-2026-146838`
+  (`libc-bin`/`libc6`) findings for review by `2027-01-11`. Owner subsequently
+  **approved G4 closure** subject to five binding conditions (`decisions.md`):
+  bundle-only `systemd --user` staging profile (Option C deferred); no
+  production extension (pilot needs separate authorization); LOW findings
+  R-003/R-004/R-005 tracked into P5/pre-pilot; `CVE-2026-146838` review date
+  `2027-01-11` preserved; and **finalized upon merge of
+  `chore/trivy-refresh-2026-12-27`**. P5 kickoff remains a separate action.
+
 ### P3 / G3 preparation — draft, awaiting activation
 
 1. **Objective and scope.** PR #8 merged at
@@ -6570,7 +6600,18 @@ Trivy DB `caf653d5…` (`UpdatedAt 2026-12-19T13:11:26Z`, `NextUpdate
 rootfs `0cdf75fb…`: 227 findings (CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97,
 UNKNOWN 10), **0 fixable** — Decision 1 bar still passes with the same named
 exceptions. Scan JSON SHA-256 `d9e0536c…`. Next refresh due at the new DB
-NextUpdate. VM hardening follow-up
+NextUpdate. **Scan refresh (2026-12-27, on the VM):** fresh Trivy DB
+`a109e73f…` (`UpdatedAt 2026-12-27T01:17:07Z`, `NextUpdate
+2026-12-28T01:17:07Z`) rescanned pinned rootfs `0cdf75fb…`: 229 findings
+(CRITICAL 1, HIGH 11, MEDIUM 110, LOW 97, UNKNOWN 10), **0 fixable** — +2 new
+unfixed MEDIUM (`CVE-2026-120664` in `libssl3`/`openssl` `3.0.22-1~deb12u2`)
+and 2 unfixed MEDIUM→HIGH reclassifications (`CVE-2026-146838` in
+`libc-bin`/`libc6` `2.36-9+deb12u15`, joining named HIGH exceptions for review
+by `2027-01-11`). Decision 1's zero-fixable-CRITICAL/HIGH bar still passes.
+Scan JSON SHA-256 `8bb85b34…` (preserved in
+`/mnt/loom-data/loom-lab/wp1scan6`). VM disk: `/` 6.3G free (42%),
+`/mnt/loom-data` 35G free (26%). Next refresh due at the new DB NextUpdate. VM
+hardening follow-up
 (2026-12-16): sudo posture needed no tightening — no NOPASSWD grant
 exists on the VM (owner-provisioned user, password-required sudo
 verified). The system-wide `apparmor_restrict_unprivileged_userns=0`

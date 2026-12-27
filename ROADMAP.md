@@ -673,8 +673,9 @@ T-16 calibration now has real P3/P4 evidence to use.
   hosting/authentication is a separate approved scope, not implied by a web UI.
 - Reproducible installation/update/uninstall; exact supported Bun/runtime pins,
   frozen dependency lockfiles, release artifact integrity, dependency/license
-  inventory and CI workflow pinning. CI currently using `Bun latest` must be
-  reconciled with the supported release matrix before GA.
+  inventory and CI workflow pinning. CI pins `Bun 1.5.0` (while the pinned
+  container rootfs stays at `1.4.4` until rebuilt); keep the matrix aligned
+  before GA.
 - Fresh install and upgrade from supported prior schema/runtime fixtures;
   backup/restore on a separate target; failed upgrade recovery. Runtime SQLite
   upgrades that cannot downgrade need a restore-based rollback, explicitly.
