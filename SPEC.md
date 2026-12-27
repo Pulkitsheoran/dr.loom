@@ -813,7 +813,7 @@ packet ahead of explicit human sign-off on `G4-20261220-01-AI-01`:
   **G4 CLOSED 2026-12-27** for the bundle-only `systemd --user` staging
   profile upon merge of PR #59 (`5d1fe24`, CI green on Bun `1.5.0`).
 
-### P5 Slice 1 — operator hardening, R-003/R-005 fixes, and runbooks (active)
+### P5 Slice 1 — operator hardening, R-003/R-005 fixes, and runbooks (merged)
 
 1. **Objective and scope.** Begin **P5 — Operator experience and production
    hardening** ([ROADMAP.md](ROADMAP.md#L660-L695)) with the recommended
@@ -880,6 +880,67 @@ Verified on Bun `1.5.0`:
 - `bun run drill`, `bun tests/evals/p4-deploy-golden.ts`, ungated
   `bun tests/evals/p4-staging-deploy.ts` (`skipped: true`), `bun audit` (0
   vulnerabilities, 14 packages), and `git diff --check` — all exit 0.
+Merged in PR #60 (`644d4d6`).
+
+### P5 Slice 2 — read-only operator projections and local dashboard (active)
+
+1. **Objective and scope.** Deliver the P5 read-only dashboard/CLI projections
+   ([ROADMAP.md](ROADMAP.md#L668-L673)): run/task/phase, lease/kill state,
+   pending approvals, usage/pricing mode (`meter-only` vs `capped`),
+   unresolved outbox/domain effects, and latest deploy hashes — with bounded
+   pagination/cursors, `asOf` timestamps, loopback-only HTTP binding, strict
+   HTML escaping, and **zero write authority**. Zero schema migrations or new
+   dependencies. Remote/public hosting and authentication remain out of scope.
+2. **Environment and upstream.** Baseline `master` at `644d4d6` (PR #60); Bun
+   `1.5.0`; coverage baseline **337 pass / 0 fail / 3854 expect()**
+   (**`96.94%` funcs / `93.63%` lines**).
+3. **Architecture and file manifest.**
+   - `src/dashboard.ts` *(new)* — cohesive module exposing:
+     - `buildDashboardSnapshot(db, options)`: read-only projection over an
+       already-open `Database` (`limit` `1..50`, default `20`; non-negative
+       integer `cursor` offset; returns `asOf`, `globalKill`,
+       `unresolvedDomains`, `deploy: { staging, prod }`, paginated `runs`, and
+       optional `selectedRun` reusing `getRunStatus`, `listTasks`, and recent
+       bounded `deploy_chains`).
+     - `renderDashboardHtml(snapshot)`: semantic, keyboard-accessible, zero-JS
+       HTML with strict `escapeHtml` on every dynamic value and explicit
+       read-only + `asOf` header.
+     - `createDashboardServer({ dbPath, hostname?, port? })`: validates
+       loopback-only bind (`127.0.0.1` / `::1` / `[::1]`), opens DB read-only
+       via `openExistingDb(dbPath, true)` per request, allows `GET`/`HEAD` only
+       (`405` otherwise), serves `/`, `/api/snapshot`, and `/healthz` with
+       strict CSP, `X-Content-Type-Options: nosniff`, and
+       `Cache-Control: no-store`.
+   - `src/index.ts` — export `buildDashboardSnapshot`, `renderDashboardHtml`,
+     `createDashboardServer`, and snapshot types.
+   - `src/cli.ts` — add `loom dashboard --db PATH [--host 127.0.0.1] [--port N]`
+     (loopback-only, read-only).
+   - `tests/dashboard.test.ts` *(new)* — red-before-green tests for snapshot
+     projection/pagination, XSS escaping, semantic landmarks, loopback bind
+     refusal, `POST` → `405`, missing DB → `503`, unknown `runId` → `404`,
+     invalid `limit`/`cursor` → `400`, security headers, and `loom dashboard`
+     CLI help/non-loopback refusal.
+4. **Test matrix.** Valid paginated runs + `nextCursor`; `selectedRun` with
+   tasks/leases/kills/budgets/open approvals/outbox/deploy chains; `<script>`
+   payloads escaped in HTML; non-loopback hostname rejected; write methods
+   return `405`; missing DB returns `503` without creating file; unknown run
+   returns `404`; invalid pagination returns `400`; strict CSP/nosniff/no-store
+   headers present; `loom dashboard` in `help --json` and rejects non-loopback
+   `--host`.
+5. **Security and observability.** Read-only SQLite connections only; loopback
+   bind only; `GET`/`HEAD` only; strict CSP (`default-src 'none'; style-src
+   'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors
+   'none'`); error responses never expose raw host paths, stack traces, or
+   credential material; never exposes memory bodies, prompts, or secrets.
+6. **Blast radius and rollback.** Additive `src/dashboard.ts`, exports, thin
+   `loom dashboard` CLI branch, and new tests; zero changes to existing ledger,
+   deploy, or runner logic. Reverts cleanly.
+7. **Definition of done.** Spec-first commit, red-before-green tests,
+   `bun run fmt && bun run lint`, `bun run check`, `bun test --coverage`
+   (>= `96.94%` funcs / `93.63%` lines), `bun run drill`,
+   `bun tests/evals/p4-deploy-golden.ts`, ungated `p4-staging-deploy.ts`,
+   `bun audit`, `gitleaks` (`dir` + `git`), `git diff --check`, >=5 atomic
+   Conventional Commits.
 
 ### P3 / G3 preparation — draft, awaiting activation
 
