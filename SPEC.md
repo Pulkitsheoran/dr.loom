@@ -942,6 +942,24 @@ Merged in PR #60 (`644d4d6`).
    `bun audit`, `gitleaks` (`dir` + `git`), `git diff --check`, >=5 atomic
    Conventional Commits.
 
+**P5 Slice 2 implementation record (2026-12-27, `feat/p5-readonly-dashboard`):**
+implemented in spec-first + red-before-green order: `src/dashboard.ts`
+(`buildDashboardSnapshot`, `renderDashboardHtml`, `createDashboardServer`),
+exports in `src/index.ts`, thin loopback-only `loom dashboard` command in
+`src/cli.ts`, and `tests/dashboard.test.ts` (incl. pagination, empty-table,
+deploy-row, and HTTP bounds coverage).
+Verified on Bun `1.5.0`:
+- `bun run fmt && bun run lint` — exit 0 (78 files, Biome).
+- `bun run check` — exit 0 (`tsc --noEmit`).
+- `bun test --coverage` (unsandboxed, Bun `1.5.0`) — exit 0, **342 pass /
+  0 fail / 3908 expect()** across 25 files (**`97.13%` funcs / `93.89%` lines**;
+  `src/dashboard.ts` **`100.00%` funcs / `97.85%` lines**; exceeds baseline
+  `96.94%` / `93.63%`).
+- `bun run drill`, `bun tests/evals/p4-deploy-golden.ts`, ungated
+  `bun tests/evals/p4-staging-deploy.ts` (`skipped: true`), `bun audit` (0
+  vulnerabilities, 14 packages), and `gitleaks` `dir` + `git` (0 leaks) — all
+  exit 0.
+
 ### P3 / G3 preparation — draft, awaiting activation
 
 1. **Objective and scope.** PR #8 merged at
