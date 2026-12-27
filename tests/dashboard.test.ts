@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import {
 	buildDashboardSnapshot,
 	createDashboardServer,
+	handleDashboardRequest,
 	renderDashboardHtml,
 } from "../src/dashboard.ts";
 import * as s from "../src/index.ts";
@@ -629,6 +630,193 @@ test("issue #63 R-003, R-005, and R-009: accurate totals, legacy/killed runs, an
 		}
 	} finally {
 		srv.stop(true);
+		f.cleanup();
+	}
+});
+
+test("PR #64 review follow-up: bare ::1, missing/duplicate Host, malformed URL, and direct unit totals", async () => {
+	const f = makeDbFixture();
+	try {
+		// Bare ::1 accepted; missing and comma-joined duplicate Host rejected.
+		const bare6 = handleDashboardRequest(
+			new Request("http://127.0.0.1/healthz", { headers: { host: "::1" } }),
+			{ dbPath: f.dbPath },
+		);
+		expect(bare6.status).toBe(200);
+
+		const missingHost = handleDashboardRequest(
+			{
+				method: "GET",
+				headers: new Headers(),
+				url: "http://127.0.0.1/api/snapshot",
+			} as Request,
+			{ dbPath: f.dbPath },
+		);
+		expect(missingHost.status).toBe(403);
+		expect(missingHost.headers.get("content-security-policy")).toContain(
+			"default-src 'none'",
+		);
+
+		const dupHost = handleDashboardRequest(
+			{
+				method: "GET",
+				headers: new Headers({ host: "127.0.0.1, evil.example" }),
+				url: "http://127.0.0.1/api/snapshot",
+			} as Request,
+			{ dbPath: f.dbPath },
+		);
+		expect(dupHost.status).toBe(403);
+
+		// Malformed URL triggers guarded 400 branch with security headers.
+		const badUrl = handleDashboardRequest(
+			{
+				method: "GET",
+				headers: new Headers({ host: "127.0.0.1" }),
+				url: "http://[::1",
+			} as Request,
+			{ dbPath: f.dbPath },
+		);
+		expect(badUrl.status).toBe(400);
+		expect(badUrl.headers.get("content-security-policy")).toContain(
+			"default-src 'none'",
+		);
+		expect(await badUrl.json()).toEqual({
+			ok: false,
+			error: "Invalid request URL",
+		});
+
+		// Direct unit check of totals/truncated across tasks, outbox, domains, and deployChains.
+		const { mkdirSync, writeFileSync } = await import("node:fs");
+		const db = s.openDb(f.dbPath);
+		try {
+			const now = Date.now();
+			const ctx: s.WriteContext = {
+				runId: "run-alpha",
+				threadId: "main",
+				workspace: "/fixture/run-alpha",
+				owner: "supervisor",
+				epoch: 1,
+				nowMs: now,
+			};
+			// Seed 2 extra tasks (3 total including task-1 from fixture).
+			for (const taskId of ["task-2", "task-3"]) {
+				s.createTask(db, ctx, { taskId, kind: "code", role: "developer" });
+			}
+			// Seed 3 unresolved outbox intents.
+			db.transaction(() => {
+				for (let i = 1; i <= 3; i++) {
+					const aid = `00000000-0000-4000-8000-00000000650${i}`;
+					const iid = `00000000-0000-4000-8000-00000000660${i}`;
+					s.openAction(db, {
+						runId: ctx.runId,
+						threadId: ctx.threadId,
+						actionId: aid,
+						action: "act",
+						actor: "agent:builder",
+						tier: "standard",
+						evidenceRef: `trace:u:${i}`,
+					});
+					s.recordVerdict(db, {
+						runId: ctx.runId,
+						threadId: ctx.threadId,
+						actionId: aid,
+						decision: "allowed",
+						actor: "human:ops",
+						evidenceRef: `approval:u:${i}`,
+					});
+					s.enqueueOutbox(db, ctx, {
+						intentId: iid,
+						actionId: aid,
+						kind: "fixture:noop",
+						target: `fixture:noop:u:${i}`,
+						payload: JSON.stringify({ i }),
+						replay: "reconcile",
+					});
+				}
+			}).immediate();
+			// Seed 3 domains.
+			const allowLaunch: s.PolicyConfig = {
+				defaultEffect: "deny",
+				rules: [
+					{
+						scope: "global",
+						tool: "runner.launch",
+						pattern: "*",
+						effect: "allow",
+					},
+				],
+			};
+			for (let i = 1; i <= 3; i++) {
+				const domainWs = `/fixture/u-ws-${i}`;
+				s.acquireWorkspaceLease(db, {
+					runId: ctx.runId,
+					workspace: domainWs,
+					owner: ctx.owner,
+					ttlMs: 120_000,
+					nowMs: now,
+				});
+				s.admitDomain(
+					db,
+					{ ...ctx, workspace: domainWs },
+					{
+						domainId: `00000000-0000-4000-8000-00000000670${i}`,
+						endpoint: `crun:///fixture/u-crun-${i}`,
+						config: {
+							inputRoot: `/fixture/u-in-${i}`,
+							workspaceRoot: `/fixture/u-work-${i}`,
+							workerSha256: "a".repeat(64),
+						},
+						deadlineMs: now + 60_000,
+						authority: { kind: "root" },
+						profileVersion: 2,
+						backend: "crun",
+						artifactDigest: `sha256:${"c".repeat(64)}`,
+						cgroupLeaf: `u-leaf-${i}`,
+					},
+					allowLaunch,
+				);
+			}
+			// Seed 3 deploy chains.
+			for (let i = 1; i <= 3; i++) {
+				const artDir = join(f.root, `u-art-${i}`);
+				mkdirSync(artDir, { recursive: true });
+				writeFileSync(join(artDir, "index.js"), `export const v=${i};\n`);
+				s.proposeDeploy(db, ctx, {
+					actionId: `00000000-0000-4000-8000-00000000680${i}`,
+					environment: "staging",
+					manifest: s.buildDeployManifest(artDir),
+					targetStore: `store:u-${i}`,
+					reason: "deploy",
+					why: `unit totals ${i}`,
+					actor: "agent:builder",
+				});
+			}
+
+			const snap = buildDashboardSnapshot(db, { runId: "run-alpha", limit: 2 });
+			expect(snap.selectedRun?.tasks.length).toBe(2);
+			expect(snap.selectedRun?.outbox.length).toBe(2);
+			expect(snap.selectedRun?.domains.length).toBe(2);
+			expect(snap.selectedRun?.deployChains.length).toBe(2);
+			expect(snap.selectedRun?.totals).toEqual({
+				tasks: 3,
+				outbox: 3,
+				domains: 3,
+				deployChains: 3,
+			});
+			expect(snap.selectedRun?.truncated).toEqual({
+				tasks: true,
+				outbox: true,
+				domains: true,
+				deployChains: true,
+			});
+			const html = renderDashboardHtml(snap);
+			expect(html).toContain("Tasks (showing 2 of 3)");
+			expect(html).toContain("Recent deploys (showing 2 of 3)");
+			expect(html).toContain("Unresolved outbox:</strong> 3 (showing 2 of 3)");
+		} finally {
+			db.close();
+		}
+	} finally {
 		f.cleanup();
 	}
 });

@@ -404,6 +404,14 @@ export function buildDashboardSnapshot(
 	})();
 }
 
+function formatTruncatedSuffix(
+	shown: number,
+	total: number,
+	truncated: boolean,
+): string {
+	return truncated ? ` (showing ${shown} of ${total})` : "";
+}
+
 export function renderDashboardHtml(snapshot: DashboardSnapshot): string {
 	const runRows = snapshot.runs.items
 		.map(
@@ -425,13 +433,13 @@ export function renderDashboardHtml(snapshot: DashboardSnapshot): string {
 
 	const sel = snapshot.selectedRun;
 	const outboxLabel = sel
-		? `${sel.totals.outbox}${sel.truncated.outbox ? ` (showing ${sel.outbox.length} of ${sel.totals.outbox})` : ""}`
+		? `${sel.totals.outbox}${formatTruncatedSuffix(sel.outbox.length, sel.totals.outbox, sel.truncated.outbox)}`
 		: "";
 	const tasksCaption = sel
-		? `Tasks${sel.truncated.tasks ? ` (showing ${sel.tasks.length} of ${sel.totals.tasks})` : ""}`
+		? `Tasks${formatTruncatedSuffix(sel.tasks.length, sel.totals.tasks, sel.truncated.tasks)}`
 		: "Tasks";
 	const deploysCaption = sel
-		? `Recent deploys${sel.truncated.deployChains ? ` (showing ${sel.deployChains.length} of ${sel.totals.deployChains})` : ""}`
+		? `Recent deploys${formatTruncatedSuffix(sel.deployChains.length, sel.totals.deployChains, sel.truncated.deployChains)}`
 		: "Recent deploys";
 	const detailSection = sel
 		? `<section aria-label="Selected run">
@@ -515,7 +523,7 @@ function parseIntParam(raw: string | null): number | undefined {
 	return Number(raw);
 }
 
-function parsePort(raw: string): boolean {
+function isValidPort(raw: string): boolean {
 	if (!/^[1-9]\d{0,4}$/.test(raw)) return false;
 	const n = Number(raw);
 	return n >= 1 && n <= 65_535;
@@ -530,7 +538,7 @@ function parseLoopbackHostHeader(raw: string | null): string | null {
 		if (close === -1) return null;
 		const hostPart = raw.slice(0, close + 1);
 		const rest = raw.slice(close + 1);
-		if (rest && (!rest.startsWith(":") || !parsePort(rest.slice(1))))
+		if (rest && (!rest.startsWith(":") || !isValidPort(rest.slice(1))))
 			return null;
 		return LOOPBACK_HOSTS.has(hostPart) ? hostPart : null;
 	}
@@ -538,10 +546,165 @@ function parseLoopbackHostHeader(raw: string | null): string | null {
 	if (colon !== -1) {
 		if (raw.indexOf(":", colon + 1) !== -1) return null;
 		const hostPart = raw.slice(0, colon);
-		if (!parsePort(raw.slice(colon + 1))) return null;
+		if (!isValidPort(raw.slice(colon + 1))) return null;
 		return LOOPBACK_HOSTS.has(hostPart) ? hostPart : null;
 	}
 	return LOOPBACK_HOSTS.has(raw) ? raw : null;
+}
+
+function reply(
+	body: string | null,
+	status: number,
+	contentType: string,
+	isHead = false,
+	extraHeaders?: Record<string, string>,
+): Response {
+	return new Response(isHead ? null : body, {
+		status,
+		headers: {
+			...SECURITY_HEADERS,
+			...extraHeaders,
+			"content-type": contentType,
+		},
+	});
+}
+
+export function handleDashboardRequest(
+	req: Request,
+	options: Pick<DashboardServerOptions, "dbPath">,
+): Response {
+	const isHead = req.method === "HEAD";
+	if (!parseLoopbackHostHeader(req.headers.get("host")))
+		return reply(
+			JSON.stringify({ ok: false, error: "Forbidden host" }),
+			403,
+			"application/json; charset=utf-8",
+			isHead,
+		);
+	if (req.method !== "GET" && !isHead)
+		return reply(
+			JSON.stringify({ ok: false, error: "Method not allowed; read-only" }),
+			405,
+			"application/json; charset=utf-8",
+			isHead,
+			{ allow: "GET, HEAD" },
+		);
+	let url: URL;
+	try {
+		url = new URL(req.url);
+	} catch {
+		return reply(
+			JSON.stringify({ ok: false, error: "Invalid request URL" }),
+			400,
+			"application/json; charset=utf-8",
+			isHead,
+		);
+	}
+	if (url.pathname === "/healthz")
+		return reply(
+			JSON.stringify({
+				ok: true,
+				readOnly: true,
+				asOf: new Date().toISOString(),
+			}),
+			200,
+			"application/json; charset=utf-8",
+			isHead,
+		);
+	if (url.pathname !== "/" && url.pathname !== "/api/snapshot")
+		return reply(
+			JSON.stringify({ ok: false, error: "Not found" }),
+			404,
+			"application/json; charset=utf-8",
+			isHead,
+		);
+	if (!existsSync(options.dbPath))
+		return reply(
+			JSON.stringify({ ok: false, error: "Database unavailable" }),
+			503,
+			"application/json; charset=utf-8",
+			isHead,
+		);
+	let limit: number | undefined;
+	let cursor: number | undefined;
+	try {
+		limit = parseIntParam(url.searchParams.get("limit"));
+		cursor = parseIntParam(
+			url.searchParams.get("cursor") ?? url.searchParams.get("offset"),
+		);
+	} catch {
+		return reply(
+			JSON.stringify({ ok: false, error: "Invalid query parameters" }),
+			400,
+			"application/json; charset=utf-8",
+			isHead,
+		);
+	}
+	const hasRunParam = url.searchParams.has("run");
+	const rawRun = url.searchParams.get("run");
+	if (hasRunParam && (!rawRun || !rawRun.trim()))
+		return reply(
+			JSON.stringify({ ok: false, error: "Invalid run ID" }),
+			400,
+			"application/json; charset=utf-8",
+			isHead,
+		);
+	const runId = hasRunParam ? (rawRun ?? undefined) : undefined;
+	let db: Database;
+	try {
+		db = openExistingDb(options.dbPath, true);
+	} catch {
+		return reply(
+			JSON.stringify({ ok: false, error: "Database unavailable" }),
+			503,
+			"application/json; charset=utf-8",
+			isHead,
+		);
+	}
+	try {
+		const snapshot = buildDashboardSnapshot(db, {
+			...(runId !== undefined ? { runId } : {}),
+			...(limit !== undefined ? { limit } : {}),
+			...(cursor !== undefined ? { cursor } : {}),
+		});
+		if (url.pathname === "/api/snapshot")
+			return reply(
+				JSON.stringify(snapshot),
+				200,
+				"application/json; charset=utf-8",
+				isHead,
+			);
+		return reply(
+			renderDashboardHtml(snapshot),
+			200,
+			"text/html; charset=utf-8",
+			isHead,
+		);
+	} catch (err) {
+		const msg = err instanceof Error ? err.message : "";
+		if (msg === "No such run; init first")
+			return reply(
+				JSON.stringify({ ok: false, error: "Run not found" }),
+				404,
+				"application/json; charset=utf-8",
+				isHead,
+			);
+		if (/^Invalid (limit|cursor|run ID|run input|scope key)/.test(msg))
+			return reply(
+				JSON.stringify({ ok: false, error: msg }),
+				400,
+				"application/json; charset=utf-8",
+				isHead,
+			);
+		return reply(
+			JSON.stringify({ ok: false, error: "Read-only query failed" }),
+			500,
+			"application/json; charset=utf-8",
+			isHead,
+		);
+	} finally {
+		db.close();
+	}
 }
 
 export function createDashboardServer(options: DashboardServerOptions) {
@@ -550,158 +713,11 @@ export function createDashboardServer(options: DashboardServerOptions) {
 		throw new Error("Dashboard must bind to a loopback address only");
 	const port = options.port ?? 0;
 
-	const reply = (
-		body: string | null,
-		status: number,
-		contentType: string,
-		isHead = false,
-		extraHeaders?: Record<string, string>,
-	) =>
-		new Response(isHead ? null : body, {
-			status,
-			headers: {
-				...SECURITY_HEADERS,
-				...extraHeaders,
-				"content-type": contentType,
-			},
-		});
-
 	return Bun.serve({
 		hostname,
 		port,
 		fetch(req) {
-			const isHead = req.method === "HEAD";
-			if (!parseLoopbackHostHeader(req.headers.get("host")))
-				return reply(
-					JSON.stringify({ ok: false, error: "Forbidden host" }),
-					403,
-					"application/json; charset=utf-8",
-					isHead,
-				);
-			if (req.method !== "GET" && !isHead)
-				return reply(
-					JSON.stringify({ ok: false, error: "Method not allowed; read-only" }),
-					405,
-					"application/json; charset=utf-8",
-					isHead,
-					{ allow: "GET, HEAD" },
-				);
-			let url: URL;
-			try {
-				url = new URL(req.url);
-			} catch {
-				return reply(
-					JSON.stringify({ ok: false, error: "Invalid request URL" }),
-					400,
-					"application/json; charset=utf-8",
-					isHead,
-				);
-			}
-			if (url.pathname === "/healthz")
-				return reply(
-					JSON.stringify({
-						ok: true,
-						readOnly: true,
-						asOf: new Date().toISOString(),
-					}),
-					200,
-					"application/json; charset=utf-8",
-					isHead,
-				);
-			if (url.pathname !== "/" && url.pathname !== "/api/snapshot")
-				return reply(
-					JSON.stringify({ ok: false, error: "Not found" }),
-					404,
-					"application/json; charset=utf-8",
-					isHead,
-				);
-			if (!existsSync(options.dbPath))
-				return reply(
-					JSON.stringify({ ok: false, error: "Database unavailable" }),
-					503,
-					"application/json; charset=utf-8",
-					isHead,
-				);
-			let limit: number | undefined;
-			let cursor: number | undefined;
-			try {
-				limit = parseIntParam(url.searchParams.get("limit"));
-				cursor = parseIntParam(
-					url.searchParams.get("cursor") ?? url.searchParams.get("offset"),
-				);
-			} catch {
-				return reply(
-					JSON.stringify({ ok: false, error: "Invalid query parameters" }),
-					400,
-					"application/json; charset=utf-8",
-					isHead,
-				);
-			}
-			const hasRunParam = url.searchParams.has("run");
-			const rawRun = url.searchParams.get("run");
-			if (hasRunParam && (!rawRun || !rawRun.trim()))
-				return reply(
-					JSON.stringify({ ok: false, error: "Invalid run ID" }),
-					400,
-					"application/json; charset=utf-8",
-					isHead,
-				);
-			const runId = hasRunParam ? (rawRun ?? undefined) : undefined;
-			let db: Database;
-			try {
-				db = openExistingDb(options.dbPath, true);
-			} catch {
-				return reply(
-					JSON.stringify({ ok: false, error: "Database unavailable" }),
-					503,
-					"application/json; charset=utf-8",
-					isHead,
-				);
-			}
-			try {
-				const snapshot = buildDashboardSnapshot(db, {
-					...(runId !== undefined ? { runId } : {}),
-					...(limit !== undefined ? { limit } : {}),
-					...(cursor !== undefined ? { cursor } : {}),
-				});
-				if (url.pathname === "/api/snapshot")
-					return reply(
-						JSON.stringify(snapshot),
-						200,
-						"application/json; charset=utf-8",
-						isHead,
-					);
-				return reply(
-					renderDashboardHtml(snapshot),
-					200,
-					"text/html; charset=utf-8",
-					isHead,
-				);
-			} catch (err) {
-				const msg = err instanceof Error ? err.message : "";
-				if (msg === "No such run; init first")
-					return reply(
-						JSON.stringify({ ok: false, error: "Run not found" }),
-						404,
-						"application/json; charset=utf-8",
-						isHead,
-					);
-				if (/^Invalid (limit|cursor|run ID|run input|scope key)/.test(msg))
-					return reply(
-						JSON.stringify({ ok: false, error: msg }),
-						400,
-						"application/json; charset=utf-8",
-						isHead,
-					);
-				return reply(
-					JSON.stringify({ ok: false, error: "Read-only query failed" }),
-					500,
-					"application/json; charset=utf-8",
-					isHead,
-				);
-			} finally {
-				db.close();
-			}
+			return handleDashboardRequest(req, options);
 		},
 	});
 }
