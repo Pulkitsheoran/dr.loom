@@ -1029,7 +1029,7 @@ Verified on Bun `1.5.0`:
   `git diff --check` — all exit 0.
 Merged in PR #62 (`399f7c6`).
 
-### P5 Slice 4 — Issue #63 remediation (active, local)
+### P5 Slice 4 — Issue #63 remediation (PR #64 open, awaiting merge)
 
 1. **Objective and scope.** Resolve all six confirmed defects tracked in
    [issue #63](https://github.com/ishansing/dr.loom/issues/63) from the PR
@@ -1056,8 +1056,10 @@ Merged in PR #62 (`399f7c6`).
      persistence vs redacted dashboard), mark P5 Slice 3 merged in `SPEC.md` and
      `decisions.md`.
    - **Out of scope:** R-004 HTML projection expansion, R-006 G5 benchmark /
-     RO-FS / outage / lifecycle drills, R-007 gate/human-review closure, schema
-     migrations, and commits/pushes/PRs (changes remain local until approved).
+     RO-FS / outage / lifecycle drills, R-007 gate/human-review closure, and
+     schema migrations. Note on **R-005:** `ALL_RUNS_CTE` keeps `kills`
+     `run:*` rows visible even if a malformed latch contains whitespace so an
+     engaged kill latch is never silently hidden from operators.
 2. **Environment and upstream.** Branch `fix/p5-issue-63-dashboard-docs` from
    `origin/master` (`399f7c6`); zero new dependencies (`bun install
    --frozen-lockfile` installed pinned devDependencies `@biomejs/biome@2.5.14`,
@@ -1065,12 +1067,14 @@ Merged in PR #62 (`399f7c6`).
    CI pins Bun `1.5.0`. Baseline: `bun run lint` exit 0 (79 files),
    `bun run check` exit 0 (`tsc --noEmit`).
 3. **Architecture and file manifest.**
-   - `src/dashboard.ts` — `parseHostHeader` loopback guard, explicit
-     non-sensitive projection helpers (`DashboardLeaseSummary`,
-     `DashboardOutboxSummary`, `DashboardDomainSummary`), `totals`/`truncated`
-     fields, `UNION` query for legacy/killed runs with `legacy` flag, single
-     `kills` scope query, reused `hasDeploy` check, `Allow: GET, HEAD`, guarded
-     `new URL`, empty/invalid `run` → `400`, accurate HTML counts & legacy badge.
+   - `src/dashboard.ts` — `parseLoopbackHostHeader` (`isValidPort`) loopback
+     guard, extracted `handleDashboardRequest`, explicit non-sensitive
+     projection helpers (`DashboardLeaseSummary`, `DashboardOutboxSummary`,
+     `DashboardDomainSummary`), `totals`/`truncated` fields with
+     `formatTruncatedSuffix`, `UNION` query for legacy/killed runs with
+     `legacy` flag, single `kills` scope query, reused `hasDeploy` check,
+     `Allow: GET, HEAD`, guarded `new URL`, empty/invalid `run` → `400`,
+     accurate HTML counts & legacy badge.
    - `src/index.ts` — export `DashboardDomainSummary`,
      `DashboardLeaseSummary`, and `DashboardOutboxSummary`.
    - `tests/dashboard.test.ts` — red-before-green regressions covering R-001,
@@ -1101,7 +1105,9 @@ Merged in PR #62 (`399f7c6`).
    `bun run check`, `bun test --coverage` (noting any sandbox/Bun-`1.4.3`
    limits truthfully), `bun run drill`, `bun tests/evals/p4-deploy-golden.ts`,
    ungated `p4-staging-deploy.ts`, `bun audit` (no auto-fix / no `--latest`),
-   and `git diff --check`. Do not commit, push, or open a PR without approval.
+   `bun audit` (no auto-fix / no `--latest`), `gitleaks`, `git diff --check`,
+   green upstream CI on pinned Bun `1.5.0`, and human review/merge by Ishan
+   Singh.
 
 **P5 Slice 4 local verification record (2026-12-27,
 `fix/p5-issue-63-dashboard-docs`):**
@@ -1129,7 +1135,9 @@ Merged in PR #62 (`399f7c6`).
   SHA-256 `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`):
   `dir` (`4.10 MB`) and `git` (`420 commits`, `4.40 MB`) — exit 0, no leaks
   found.
-- CI Bun `1.5.0` verification runs automatically on push to fork.
+- Upstream CI on PR #64 (`67ce1f4`, pinned Bun `1.5.0`, run
+  [`52111605469`](https://github.com/ishansing/dr.loom/actions/runs/52111605469/job/161136707679))
+  — **SUCCESS** (re-run pending after review follow-up push).
 
 ### P3 / G3 preparation — draft, awaiting activation
 

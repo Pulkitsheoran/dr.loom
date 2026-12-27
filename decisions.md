@@ -3898,7 +3898,7 @@ once the real staging target is selected.
 
 **Title:** Redact `DashboardSnapshot` to safe allowlists and enforce loopback `Host` validation.
 
-**Status:** Accepted for local implementation on `fix/p5-issue-63-dashboard-docs` (awaiting human review).
+**Status:** Accepted — implemented in PR #64 (awaiting Ishan Singh review and merge).
 
 **Context & Problem Statement:** Review of PRs #58–#62 (`399f7c6`, tracked in
 issue #63) confirmed that `src/dashboard.ts` returned `outbox[].payload`
