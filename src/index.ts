@@ -1,4 +1,16 @@
 export type {
+	DashboardDeploySummary,
+	DashboardQueryOptions,
+	DashboardRunSummary,
+	DashboardServerOptions,
+	DashboardSnapshot,
+} from "./dashboard.ts";
+export {
+	buildDashboardSnapshot,
+	createDashboardServer,
+	renderDashboardHtml,
+} from "./dashboard.ts";
+export type {
 	DeployChainRecord,
 	DeployConfirmResult,
 	DeployEnvironment,
