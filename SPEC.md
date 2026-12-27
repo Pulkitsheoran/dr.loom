@@ -1103,6 +1103,34 @@ Merged in PR #62 (`399f7c6`).
    ungated `p4-staging-deploy.ts`, `bun audit` (no auto-fix / no `--latest`),
    and `git diff --check`. Do not commit, push, or open a PR without approval.
 
+**P5 Slice 4 local verification record (2026-12-27,
+`fix/p5-issue-63-dashboard-docs`):**
+- Red-before-green confirmed on `tests/dashboard.test.ts` (5 pass / 3 fail
+  hitting R-001 `200` vs `403`, R-002 leaked `SENTINEL_SECRET_PROMPT_12345`,
+  and R-003 missing `totals.outbox`).
+- `bun install --frozen-lockfile` — exit 0 (8 dev packages installed).
+- `bun run lint` — exit 0 (79 files, Biome).
+- `bun run check` — exit 0 (`tsc --noEmit`).
+- `git diff --check` — exit 0.
+- `bun test --coverage` (sandboxed, Bun `1.4.3` / SQLite `3.53.4`) — exit 1:
+  **345 pass / 5 fail / 3980 expect()** across 26 files (**`96.31%` funcs /
+  `97.19%` lines**; `src/dashboard.ts` **`100.00%` funcs / `96.21%` lines**;
+  baseline on this host before edit was 342 pass / 5 fail / 3920 expect(),
+  `96.31%` funcs / `97.31%` lines). All 8 tests in `tests/dashboard.test.ts`
+  and all tests in `tests/p5-drills.test.ts` pass; the 5 failures are the same
+  pre-existing sandbox/Bun-`1.4.3` failures (`gateway-channel.test.ts:376`,
+  `runner-direct.test.ts:689,710`, `runner-launch.test.ts:565`,
+  `schema-v2.test.ts:309`).
+- `bun run drill`, `bun tests/evals/p4-deploy-golden.ts`, and ungated
+  `bun tests/evals/p4-staging-deploy.ts` (`skipped: true`) — all exit 0.
+- `bun audit` — exit 0 (0 vulnerabilities, 14 packages).
+- `gitleaks 8.30.1` (archive SHA-256
+  `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, binary
+  SHA-256 `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`):
+  `dir` (`4.10 MB`) and `git` (`420 commits`, `4.40 MB`) — exit 0, no leaks
+  found.
+- CI Bun `1.5.0` verification runs automatically on push to fork.
+
 ### P3 / G3 preparation — draft, awaiting activation
 
 1. **Objective and scope.** PR #8 merged at
