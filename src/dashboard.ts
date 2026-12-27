@@ -1,7 +1,14 @@
 import type { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { deriveCurrentDeployHash } from "./deploy.ts";
 import { getRunStatus } from "./runs.ts";
+import type {
+	DomainRecord,
+	Lease,
+	OutboxAttempt,
+	OutboxRecord,
+} from "./store.ts";
 import {
 	auditUnresolvedDomains,
 	getKillStatus,
@@ -16,6 +23,56 @@ export interface DashboardRunSummary {
 	runbook: string;
 	createdAt: string;
 	killed: boolean;
+	legacy: boolean;
+}
+
+export interface DashboardLeaseSummary {
+	runId: string | null;
+	workspaceRef: string;
+	owner: string;
+	epoch: number;
+	acquiredAt: string;
+	expiresAt: number;
+	expired: boolean;
+}
+
+export interface DashboardOutboxSummary {
+	id: number;
+	intentId: string;
+	actionId: string;
+	runId: string;
+	threadId: string;
+	kind: string;
+	target: string;
+	payloadHash: string;
+	replay: OutboxRecord["replay"];
+	state: OutboxRecord["state"];
+	createdAt: string;
+	attemptCount: number;
+	latestAttempt: {
+		attemptId: string;
+		owner: string;
+		epoch: number;
+		state: OutboxAttempt["state"];
+		evidenceRef: string;
+	} | null;
+}
+
+export interface DashboardDomainSummary {
+	domainId: string;
+	runId: string;
+	threadId: string;
+	owner: string;
+	epoch: number;
+	profileVersion: number;
+	backend: string | null;
+	artifactDigest: string | null;
+	containerId: string | null;
+	unresolved: boolean;
+	deadlineMs: number;
+	createdAt: string;
+	lastKind: string | null;
+	reconciled: boolean;
 }
 
 export interface DashboardDeploySummary {
@@ -51,13 +108,25 @@ export interface DashboardSnapshot {
 		kills: ReturnType<typeof getKillStatus>;
 		threads: ReturnType<typeof getRunStatus>["threads"];
 		tasks: ReturnType<typeof listTasks>;
-		leases: ReturnType<typeof getRunStatus>["leases"];
+		leases: DashboardLeaseSummary[];
 		budgets: ReturnType<typeof getRunStatus>["budgets"];
 		pendingApprovals: ReturnType<typeof getRunStatus>["openActions"];
 		interruptedActions: ReturnType<typeof getRunStatus>["interruptedActions"];
-		outbox: ReturnType<typeof getRunStatus>["outbox"];
-		domains: ReturnType<typeof getRunStatus>["domains"];
+		outbox: DashboardOutboxSummary[];
+		domains: DashboardDomainSummary[];
 		deployChains: DashboardDeploySummary[];
+		totals: {
+			tasks: number;
+			outbox: number;
+			domains: number;
+			deployChains: number;
+		};
+		truncated: {
+			tasks: boolean;
+			outbox: boolean;
+			domains: boolean;
+			deployChains: boolean;
+		};
 	} | null;
 }
 
@@ -104,18 +173,80 @@ function escapeHtml(value: unknown): string {
 		.replaceAll("'", "&#39;");
 }
 
+function hashWorkspaceRef(workspace: string): string {
+	const digest = createHash("sha256").update(workspace).digest("hex");
+	return `ws:${digest.slice(0, 12)}`;
+}
+
+function projectLease(lease: Lease, nowMs: number): DashboardLeaseSummary {
+	return {
+		runId: lease.runId,
+		workspaceRef: hashWorkspaceRef(lease.workspace),
+		owner: lease.owner,
+		epoch: lease.epoch,
+		acquiredAt: lease.acquiredAt,
+		expiresAt: lease.expiresAt,
+		expired: lease.expiresAt <= nowMs,
+	};
+}
+
+function projectOutbox(record: OutboxRecord): DashboardOutboxSummary {
+	const last = record.attempts.at(-1) ?? null;
+	return {
+		id: record.id,
+		intentId: record.intentId,
+		actionId: record.actionId,
+		runId: record.runId,
+		threadId: record.threadId,
+		kind: record.kind,
+		target: record.target,
+		payloadHash: record.payloadHash,
+		replay: record.replay,
+		state: record.state,
+		createdAt: record.createdAt,
+		attemptCount: record.attempts.length,
+		latestAttempt: last
+			? {
+					attemptId: last.attemptId,
+					owner: last.owner,
+					epoch: last.epoch,
+					state: last.state,
+					evidenceRef: last.evidenceRef,
+				}
+			: null,
+	};
+}
+
+function projectDomain(domain: DomainRecord): DashboardDomainSummary {
+	return {
+		domainId: domain.domainId,
+		runId: domain.runId,
+		threadId: domain.threadId,
+		owner: domain.owner,
+		epoch: domain.epoch,
+		profileVersion: domain.profileVersion,
+		backend: domain.backend,
+		artifactDigest: domain.artifactDigest,
+		containerId: domain.containerId,
+		unresolved: domain.unresolved,
+		deadlineMs: domain.deadlineMs,
+		createdAt: domain.createdAt,
+		lastKind: domain.events.at(-1)?.kind ?? null,
+		reconciled: domain.reconciliation !== null,
+	};
+}
+
 function readRecentDeployChains(
 	db: Database,
 	runId: string,
 	limit: number,
-): DashboardDeploySummary[] {
-	const table = db
-		.query<{ name: string }, []>(
-			"SELECT name FROM sqlite_master WHERE type='table' AND name='deploy_chains'",
+): { items: DashboardDeploySummary[]; total: number } {
+	const totalRow = db
+		.query<{ total: number }, [string]>(
+			"SELECT count(*) AS total FROM deploy_chains WHERE run_id = ?",
 		)
-		.get();
-	if (!table) return [];
-	return db
+		.get(runId);
+	const items = db
 		.query<DashboardDeploySummary, [string, number]>(
 			`SELECT
 				c.action_id AS actionId,
@@ -132,50 +263,112 @@ function readRecentDeployChains(
 			 LIMIT ?`,
 		)
 		.all(runId, limit);
+	return { items, total: totalRow?.total ?? 0 };
 }
+
+const ALL_RUNS_CTE = `WITH all_runs AS (
+	SELECT run_id AS runId, goal, scale, runbook, created_at AS createdAt, 0 AS legacy
+	FROM runs
+	UNION ALL
+	SELECT d.run_id AS runId, '(legacy)' AS goal, 'legacy' AS scale, 'legacy' AS runbook, d.created_at AS createdAt, 1 AS legacy
+	FROM (
+		SELECT run_id, MIN(created_at) AS created_at
+		FROM (
+			SELECT run_id, created_at FROM transitions
+			UNION ALL
+			SELECT run_id, created_at FROM audit
+			UNION ALL
+			SELECT run_id, created_at FROM outbox
+			UNION ALL
+			SELECT run_id, created_at FROM domains
+			UNION ALL
+			SELECT substr(scope, 5) AS run_id, engaged_at AS created_at FROM kills WHERE scope LIKE 'run:%'
+		)
+		WHERE length(trim(run_id)) > 0
+			AND run_id NOT IN (SELECT run_id FROM runs)
+		GROUP BY run_id
+	) d
+)`;
 
 export function buildDashboardSnapshot(
 	db: Database,
 	options: DashboardQueryOptions = {},
 ): DashboardSnapshot {
 	const { limit, offset } = validateBounds(options.limit, options.cursor);
-	const asOf = new Date().toISOString();
+	const nowMs = Date.now();
+	const asOf = new Date(nowMs).toISOString();
 	return db.transaction(() => {
 		const globalKill = getKillStatus(db);
 		const unresolvedDomains = auditUnresolvedDomains(db);
-		const hasDeploy = db
-			.query<{ name: string }, []>(
-				"SELECT name FROM sqlite_master WHERE type='table' AND name='deploy_chains'",
-			)
-			.get();
+		const hasDeploy =
+			db
+				.query<{ name: string }, []>(
+					"SELECT name FROM sqlite_master WHERE type='table' AND name='deploy_chains'",
+				)
+				.get() !== null;
 		const deploy = {
 			staging: hasDeploy ? deriveCurrentDeployHash(db, "staging") : null,
 			prod: hasDeploy ? deriveCurrentDeployHash(db, "prod") : null,
 		};
 		const totalRow = db
-			.query<{ total: number }, []>("SELECT count(*) AS total FROM runs")
+			.query<{ total: number }, []>(
+				`${ALL_RUNS_CTE} SELECT count(*) AS total FROM all_runs`,
+			)
 			.get();
 		const total = totalRow?.total ?? 0;
 		const rows = db
-			.query<Omit<DashboardRunSummary, "killed">, [number, number]>(
-				"SELECT run_id AS runId, goal, scale, runbook, created_at AS createdAt FROM runs ORDER BY created_at DESC, run_id ASC LIMIT ? OFFSET ?",
+			.query<
+				{
+					runId: string;
+					goal: string;
+					scale: string;
+					runbook: string;
+					createdAt: string;
+					legacy: number;
+				},
+				[number, number]
+			>(
+				`${ALL_RUNS_CTE} SELECT runId, goal, scale, runbook, createdAt, legacy FROM all_runs ORDER BY createdAt DESC, runId ASC LIMIT ? OFFSET ?`,
 			)
 			.all(limit, offset);
+		const killScopes = new Set(
+			db
+				.query<{ scope: string }, []>("SELECT scope FROM kills")
+				.all()
+				.map((r) => r.scope),
+		);
 		const items: DashboardRunSummary[] = rows.map((row) => ({
-			...row,
-			killed: getKillStatus(db, row.runId).blocked,
+			runId: row.runId,
+			goal: row.goal,
+			scale: row.scale,
+			runbook: row.runbook,
+			createdAt: row.createdAt,
+			killed: globalKill.blocked || killScopes.has(`run:${row.runId}`),
+			legacy: row.legacy === 1,
 		}));
 		const nextCursor =
 			offset + items.length < total ? offset + items.length : null;
 
 		let selectedRun: DashboardSnapshot["selectedRun"] = null;
-		if (options.runId) {
+		if (options.runId !== undefined) {
 			const status = getRunStatus(db, options.runId);
-			const tasks = listTasks(db, options.runId).slice(0, limit);
+			const allTasks = listTasks(db, options.runId);
+			const tasks = allTasks.slice(0, limit);
 			const pendingApprovals = status.openActions.filter(
 				(action) =>
 					action.decision === "pending" || action.decision === "escalated",
 			);
+			const outbox = status.outbox.slice(0, limit).map(projectOutbox);
+			const domains = status.domains.slice(0, limit).map(projectDomain);
+			const deployResult = hasDeploy
+				? readRecentDeployChains(db, options.runId, limit)
+				: { items: [], total: 0 };
+			const totals = {
+				tasks: allTasks.length,
+				outbox: status.outbox.length,
+				domains: status.domains.length,
+				deployChains: deployResult.total,
+			};
 			selectedRun = {
 				runId: status.runId,
 				goal: status.run?.goal ?? null,
@@ -183,13 +376,20 @@ export function buildDashboardSnapshot(
 				kills: status.kills,
 				threads: status.threads,
 				tasks,
-				leases: status.leases,
+				leases: status.leases.map((lease) => projectLease(lease, nowMs)),
 				budgets: status.budgets,
 				pendingApprovals,
 				interruptedActions: status.interruptedActions,
-				outbox: status.outbox.slice(0, limit),
-				domains: status.domains.slice(0, limit),
-				deployChains: readRecentDeployChains(db, options.runId, limit),
+				outbox,
+				domains,
+				deployChains: deployResult.items,
+				totals,
+				truncated: {
+					tasks: totals.tasks > tasks.length,
+					outbox: totals.outbox > outbox.length,
+					domains: totals.domains > domains.length,
+					deployChains: totals.deployChains > deployResult.items.length,
+				},
 			};
 		}
 
@@ -208,7 +408,7 @@ export function renderDashboardHtml(snapshot: DashboardSnapshot): string {
 	const runRows = snapshot.runs.items
 		.map(
 			(r) =>
-				`<tr><td><a href="/?run=${encodeURIComponent(r.runId)}&amp;limit=${snapshot.runs.limit}&amp;offset=${snapshot.runs.offset}">${escapeHtml(r.runId)}</a></td><td>${escapeHtml(r.goal)}</td><td>${escapeHtml(r.scale)}</td><td>${r.killed ? "KILLED" : "clear"}</td><td>${escapeHtml(r.createdAt)}</td></tr>`,
+				`<tr><td><a href="/?run=${encodeURIComponent(r.runId)}&amp;limit=${snapshot.runs.limit}&amp;offset=${snapshot.runs.offset}">${escapeHtml(r.runId)}</a>${r.legacy ? " (legacy)" : ""}</td><td>${escapeHtml(r.goal)}</td><td>${escapeHtml(r.scale)}</td><td>${r.killed ? "KILLED" : "clear"}</td><td>${escapeHtml(r.createdAt)}</td></tr>`,
 		)
 		.join("");
 	const prevOffset = Math.max(0, snapshot.runs.offset - snapshot.runs.limit);
@@ -224,10 +424,19 @@ export function renderDashboardHtml(snapshot: DashboardSnapshot): string {
 		.join(" | ");
 
 	const sel = snapshot.selectedRun;
+	const outboxLabel = sel
+		? `${sel.totals.outbox}${sel.truncated.outbox ? ` (showing ${sel.outbox.length} of ${sel.totals.outbox})` : ""}`
+		: "";
+	const tasksCaption = sel
+		? `Tasks${sel.truncated.tasks ? ` (showing ${sel.tasks.length} of ${sel.totals.tasks})` : ""}`
+		: "Tasks";
+	const deploysCaption = sel
+		? `Recent deploys${sel.truncated.deployChains ? ` (showing ${sel.deployChains.length} of ${sel.totals.deployChains})` : ""}`
+		: "Recent deploys";
 	const detailSection = sel
 		? `<section aria-label="Selected run">
 <h2>Run: ${escapeHtml(sel.runId)}</h2>
-<p><strong>Goal:</strong> ${escapeHtml(sel.goal ?? "(legacy)")} | <strong>Kill:</strong> ${sel.kills.blocked ? "BLOCKED" : "clear"} | <strong>Pending approvals:</strong> ${sel.pendingApprovals.length} | <strong>Unresolved outbox:</strong> ${sel.outbox.length}</p>
+<p><strong>Goal:</strong> ${escapeHtml(sel.goal ?? "(legacy)")} | <strong>Kill:</strong> ${sel.kills.blocked ? "BLOCKED" : "clear"} | <strong>Pending approvals:</strong> ${sel.pendingApprovals.length} | <strong>Unresolved outbox:</strong> ${outboxLabel}</p>
 <table><caption>Budgets</caption><thead><tr><th>Kind</th><th>Used</th><th>Limit</th><th>Mode</th></tr></thead><tbody>${
 				sel.budgets.length
 					? sel.budgets
@@ -238,7 +447,7 @@ export function renderDashboardHtml(snapshot: DashboardSnapshot): string {
 							.join("")
 					: '<tr><td colspan="4">No budgets configured</td></tr>'
 			}</tbody></table>
-<table><caption>Tasks</caption><thead><tr><th>Task</th><th>Role</th><th>Status</th></tr></thead><tbody>${
+<table><caption>${tasksCaption}</caption><thead><tr><th>Task</th><th>Role</th><th>Status</th></tr></thead><tbody>${
 				sel.tasks.length
 					? sel.tasks
 							.map(
@@ -248,7 +457,7 @@ export function renderDashboardHtml(snapshot: DashboardSnapshot): string {
 							.join("")
 					: '<tr><td colspan="3">No tasks</td></tr>'
 			}</tbody></table>
-<table><caption>Recent deploys</caption><thead><tr><th>Action</th><th>Env</th><th>Manifest</th><th>Gate</th></tr></thead><tbody>${
+<table><caption>${deploysCaption}</caption><thead><tr><th>Action</th><th>Env</th><th>Manifest</th><th>Gate</th></tr></thead><tbody>${
 				sel.deployChains.length
 					? sel.deployChains
 							.map(
@@ -306,6 +515,35 @@ function parseIntParam(raw: string | null): number | undefined {
 	return Number(raw);
 }
 
+function parsePort(raw: string): boolean {
+	if (!/^[1-9]\d{0,4}$/.test(raw)) return false;
+	const n = Number(raw);
+	return n >= 1 && n <= 65_535;
+}
+
+function parseLoopbackHostHeader(raw: string | null): string | null {
+	if (!raw || raw !== raw.trim() || /[\u0000-\u0020\u007f@/?#\\]/.test(raw))
+		return null;
+	if (raw === "::1") return "::1";
+	if (raw.startsWith("[")) {
+		const close = raw.indexOf("]");
+		if (close === -1) return null;
+		const hostPart = raw.slice(0, close + 1);
+		const rest = raw.slice(close + 1);
+		if (rest && (!rest.startsWith(":") || !parsePort(rest.slice(1))))
+			return null;
+		return LOOPBACK_HOSTS.has(hostPart) ? hostPart : null;
+	}
+	const colon = raw.indexOf(":");
+	if (colon !== -1) {
+		if (raw.indexOf(":", colon + 1) !== -1) return null;
+		const hostPart = raw.slice(0, colon);
+		if (!parsePort(raw.slice(colon + 1))) return null;
+		return LOOPBACK_HOSTS.has(hostPart) ? hostPart : null;
+	}
+	return LOOPBACK_HOSTS.has(raw) ? raw : null;
+}
+
 export function createDashboardServer(options: DashboardServerOptions) {
 	const hostname = options.hostname ?? "127.0.0.1";
 	if (!LOOPBACK_HOSTS.has(hostname))
@@ -317,10 +555,15 @@ export function createDashboardServer(options: DashboardServerOptions) {
 		status: number,
 		contentType: string,
 		isHead = false,
+		extraHeaders?: Record<string, string>,
 	) =>
 		new Response(isHead ? null : body, {
 			status,
-			headers: { ...SECURITY_HEADERS, "content-type": contentType },
+			headers: {
+				...SECURITY_HEADERS,
+				...extraHeaders,
+				"content-type": contentType,
+			},
 		});
 
 	return Bun.serve({
@@ -328,14 +571,32 @@ export function createDashboardServer(options: DashboardServerOptions) {
 		port,
 		fetch(req) {
 			const isHead = req.method === "HEAD";
+			if (!parseLoopbackHostHeader(req.headers.get("host")))
+				return reply(
+					JSON.stringify({ ok: false, error: "Forbidden host" }),
+					403,
+					"application/json; charset=utf-8",
+					isHead,
+				);
 			if (req.method !== "GET" && !isHead)
 				return reply(
 					JSON.stringify({ ok: false, error: "Method not allowed; read-only" }),
 					405,
 					"application/json; charset=utf-8",
 					isHead,
+					{ allow: "GET, HEAD" },
 				);
-			const url = new URL(req.url);
+			let url: URL;
+			try {
+				url = new URL(req.url);
+			} catch {
+				return reply(
+					JSON.stringify({ ok: false, error: "Invalid request URL" }),
+					400,
+					"application/json; charset=utf-8",
+					isHead,
+				);
+			}
 			if (url.pathname === "/healthz")
 				return reply(
 					JSON.stringify({
@@ -376,7 +637,16 @@ export function createDashboardServer(options: DashboardServerOptions) {
 					isHead,
 				);
 			}
-			const runId = url.searchParams.get("run") ?? undefined;
+			const hasRunParam = url.searchParams.has("run");
+			const rawRun = url.searchParams.get("run");
+			if (hasRunParam && (!rawRun || !rawRun.trim()))
+				return reply(
+					JSON.stringify({ ok: false, error: "Invalid run ID" }),
+					400,
+					"application/json; charset=utf-8",
+					isHead,
+				);
+			const runId = hasRunParam ? (rawRun ?? undefined) : undefined;
 			let db: Database;
 			try {
 				db = openExistingDb(options.dbPath, true);
@@ -390,7 +660,7 @@ export function createDashboardServer(options: DashboardServerOptions) {
 			}
 			try {
 				const snapshot = buildDashboardSnapshot(db, {
-					...(runId ? { runId } : {}),
+					...(runId !== undefined ? { runId } : {}),
 					...(limit !== undefined ? { limit } : {}),
 					...(cursor !== undefined ? { cursor } : {}),
 				});
@@ -416,7 +686,7 @@ export function createDashboardServer(options: DashboardServerOptions) {
 						"application/json; charset=utf-8",
 						isHead,
 					);
-				if (/^Invalid (limit|cursor)/.test(msg))
+				if (/^Invalid (limit|cursor|run ID|run input|scope key)/.test(msg))
 					return reply(
 						JSON.stringify({ ok: false, error: msg }),
 						400,
