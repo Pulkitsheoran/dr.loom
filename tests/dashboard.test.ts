@@ -139,7 +139,9 @@ test("renderDashboardHtml escapes untrusted text and exposes accessible read-onl
 		});
 		const html = renderDashboardHtml(snap);
 		expect(html).not.toContain('<script>alert("xss")</script>');
-		expect(html).toContain("&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;");
+		expect(html).toContain(
+			"&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;",
+		);
 		expect(html).toContain("Safe &amp; Sound");
 		expect(html).toContain("<main");
 		expect(html).toContain("<nav");
@@ -213,7 +215,9 @@ test("createDashboardServer enforces loopback bind, GET/HEAD only, CSP headers, 
 			port: 0,
 		});
 		try {
-			const res = await fetch(`http://127.0.0.1:${missingSrv.port}/api/snapshot`);
+			const res = await fetch(
+				`http://127.0.0.1:${missingSrv.port}/api/snapshot`,
+			);
 			expect(res.status).toBe(503);
 			expect(await res.text()).not.toContain(f.root);
 			expect(existsSync(missingDb)).toBe(false);
@@ -248,4 +252,60 @@ test("loom dashboard CLI appears in help and rejects non-loopback host", () => {
 	);
 	expect(badHost.exitCode).toBe(1);
 	expect(JSON.parse(badHost.stderr.toString()).reason).toMatch(/loopback/i);
+});
+
+test("dashboard covers Previous pager, empty run tables, deploy rows, and HTTP bounds errors", async () => {
+	const f = makeDbFixture();
+	const artDir = join(f.root, "art");
+	const db = s.openDb(f.dbPath);
+	try {
+		const { mkdirSync, writeFileSync } = await import("node:fs");
+		mkdirSync(artDir, { recursive: true });
+		writeFileSync(join(artDir, "index.js"), "export const v=1;\n");
+		const m1 = s.buildDeployManifest(artDir);
+		s.proposeDeploy(
+			db,
+			{
+				runId: "run-beta",
+				threadId: "main",
+				workspace: "/fixture/run-beta",
+				owner: "supervisor",
+				epoch: 1,
+				nowMs: Date.now(),
+			},
+			{
+				actionId: "00000000-0000-4000-8000-000000006101",
+				environment: "staging",
+				manifest: m1,
+				targetStore: "store:dash-beta",
+				reason: "deploy",
+				why: "dashboard row test",
+				actor: "agent:builder",
+			},
+		);
+	} finally {
+		db.close();
+	}
+	const srv = createDashboardServer({
+		dbPath: f.dbPath,
+		hostname: "127.0.0.1",
+		port: 0,
+	});
+	try {
+		const base = `http://127.0.0.1:${srv.port}`;
+		const betaHtml = await (
+			await fetch(`${base}/?run=run-beta&limit=2&cursor=2`)
+		).text();
+		expect(betaHtml).toContain("Previous");
+		expect(betaHtml).toContain("No budgets configured");
+		expect(betaHtml).toContain("No tasks");
+		expect(betaHtml).toContain("00000000-0000-4000-8000-000000006101");
+		expect(betaHtml).toContain("propose (recorded)");
+
+		const badBound = await fetch(`${base}/api/snapshot?limit=0`);
+		expect(badBound.status).toBe(400);
+	} finally {
+		srv.stop(true);
+		f.cleanup();
+	}
 });
