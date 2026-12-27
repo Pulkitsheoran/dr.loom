@@ -1448,6 +1448,13 @@ const memoryErrorPrefixes = [
 	"releasesDir",
 	"releaseDir",
 	"Systemd adapter",
+	"Production self-authorization is forbidden",
+	"Environment separation violation:",
+	"Stale or mismatched manifest hash at verify gate",
+	"Artifact hash conflict with existing manifest",
+	"Artifact bytes do not match stored manifest",
+	"Migration step ",
+	"Irreversible migrations require",
 ];
 
 try {

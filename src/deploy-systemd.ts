@@ -110,6 +110,9 @@ async function defaultProbe(url: string, timeoutMs: number): Promise<boolean> {
 	const timer = setTimeout(() => ctrl.abort(), timeoutMs);
 	try {
 		const res = await fetch(url, { signal: ctrl.signal, redirect: "error" });
+		try {
+			await res.body?.cancel();
+		} catch {}
 		return res.ok;
 	} catch {
 		return false;
