@@ -1,10 +1,10 @@
-# P4 — G4 evidence map (rebased to `master` `109ad41`, awaiting owner disposition)
+# P4 — G4 evidence map (rebased to `master` `eeca8f2` + 2026-12-27 maintenance, awaiting human sign-off)
 
-Updated **2026-12-20** on `docs/p4-g4-review` (rebased to `master` `109ad41`
-after PR #57 merged). This map links every G4 exit criterion and P4 ordered-work
-item ([ROADMAP.md](../../ROADMAP.md#L632-L656)) to exact evidence and remaining
-human decisions. It claims **no G4 closure**: G4 exit requires explicit owner
-disposition following AI advisory draft
+Updated **2026-12-27** on `chore/trivy-refresh-2026-12-27` (from `master`
+`eeca8f2` after PR #58 merged). This map links every G4 exit criterion and P4
+ordered-work item ([ROADMAP.md](../../ROADMAP.md#L632-L656)) to exact evidence
+and remaining human decisions. It claims **no G4 closure**: G4 exit requires
+explicit human/Ishan disposition on
 [2026-12-20-p4-g4-gate-109ad41.md](../reviews/2026-12-20-p4-g4-gate-109ad41.md)
 (and any production-like pilot requires separate owner authorization).
 

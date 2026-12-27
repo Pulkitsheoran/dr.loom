@@ -781,6 +781,27 @@ Verified:
   health `cli-v1-ok` (HTTP 200).
 Merged in PR #57 (`109ad41`).
 
+**G4 closure packet maintenance record (2026-12-27,
+`chore/trivy-refresh-2026-12-27`):** folded maintenance into the G4 closure
+packet ahead of explicit human sign-off on `G4-20261220-01-AI-01`:
+- **Bun `1.5.0` CI/template bump** (`.github/workflows/ci.yml`,
+  `.github/ISSUE_TEMPLATE/bug_report.yml`, `ROADMAP.md`): verified under
+  host1 Bun `1.5.0` — `bun run fmt && bun run lint` exit 0 (76 files),
+  `bun run check` exit 0, `bun test --coverage` exit 0 (**334 pass / 0 fail /
+  3837 expect()**, **`96.94%` funcs / `93.65%` lines**), `bun run drill`,
+  `p4-deploy-golden.ts`, ungated `p4-staging-deploy.ts` (`skipped: true`), and
+  `bun audit` (0 vulnerabilities, 14 packages) all exit 0. Pinned container
+  rootfs `0cdf75fb…` (and `tests/fixtures/runner-access-worker.ts`,
+  `tests/evals/runner-domain.ts`) remain at Bun `1.4.4` until rebuilt.
+- **Trivy `0.77.0` DB `a109e73f…`** (`UpdatedAt 2026-12-27T01:17:07Z`,
+  `NextUpdate 2026-12-28T01:17:07Z`, JSON `8bb85b34…`): 229 findings,
+  **0 fixable** (+2 unfixed MEDIUM `CVE-2026-120664`, 2 unfixed MEDIUM→HIGH
+  `CVE-2026-146838` joining named HIGH exceptions for review by `2027-01-11`).
+- **OpenRouter fixture allowance** (`src/gateway.ts`, `decisions.md`):
+  extended to `2027-01-08T00:00:00Z`.
+- **Human disposition:** `G4-20261220-01-AI-01` remains `PENDING` (Ishan
+  sign-off required before marking G4 CLOSED or advancing into P5).
+
 ### P3 / G3 preparation — draft, awaiting activation
 
 1. **Objective and scope.** PR #8 merged at
