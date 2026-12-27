@@ -1105,7 +1105,7 @@ Merged in PR #62 (`399f7c6`).
    `bun run check`, `bun test --coverage` (noting any sandbox/Bun-`1.4.3`
    limits truthfully), `bun run drill`, `bun tests/evals/p4-deploy-golden.ts`,
    ungated `p4-staging-deploy.ts`, `bun audit` (no auto-fix / no `--latest`),
-   `bun audit` (no auto-fix / no `--latest`), `gitleaks`, `git diff --check`,
+   `gitleaks`, `git diff --check`,
    green upstream CI on pinned Bun `1.5.0`, and human review/merge by Ishan
    Singh.
 
