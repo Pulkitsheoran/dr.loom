@@ -1513,8 +1513,15 @@ test("R-005: verifyDeploy and authorizeDeploy reject already terminal chains", a
 			evidenceRef: "approval:5101",
 		});
 		expect(
-			(await executeDeploy(f.db, f.stagingCtx, { actionId }, target, f.relayPolicy))
-				.ok,
+			(
+				await executeDeploy(
+					f.db,
+					f.stagingCtx,
+					{ actionId },
+					target,
+					f.relayPolicy,
+				)
+			).ok,
 		).toBe(true);
 		expect(
 			(
