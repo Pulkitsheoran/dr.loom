@@ -73,7 +73,7 @@ on `prod`).
 3. **Authorize:** `loom deploy authorize --db <db> <ctx> --action <uuid> --actor human:<id> --evidence approval:<id> --json`
 4. **Execute:** `loom deploy execute --db <db> <ctx> --action <uuid> --target-store <store> --target-dir <real-dir> --artifact-root <real-root> --artifact-dir <dir> --service <unit.service> --health-url http://127.0.0.1:<port>/health --deadline-ms 30000 --json`
    - `--deadline-ms` is a **positive duration in milliseconds** added to `Date.now()`.
-   - `--health-url` must be `http://` loopback only (`127.0.0.1` or `[::1]`).
+   - `--health-url` must be `http://` loopback only (`127.0.0.1`, `::1`, or `[::1]`).
    - `target-dir`, `artifact-root`, `releases/`, and `releases/<sha>` must be real directories with no symlink components.
 5. **Confirm:** `loom deploy confirm --db <db> <ctx> --action <uuid> --target-store <store> --target-dir <real-dir> --artifact-root <real-root> --service <unit.service> --health-url http://127.0.0.1:<port>/health --actor system:health --evidence trace:health:<id> --json`
 6. **Inspect status (read-only):** `loom deploy status --db <db> --env staging --json` or `--action <uuid>`.
@@ -122,11 +122,20 @@ to the new staged release **before** running `systemctl --user restart <unit>`.
 
 ### Retention, archival, and deletion policy
 
-- SQLite ledger tables (`transitions`, `audit`, `deploy_gate_events`, `memory_*`,
-  `outbox`) are **append-only**. Never truncate or rewrite rows in place to
+- SQLite ledger history tables (`audit`, `usage`, `outbox`, `outbox_events`,
+  `outbox_cancellations`, `kill_events`, `kill_denials`, `runs`,
+  `transition_evidence`, `domains`, `domain_events`, `domain_reconciliations`,
+  `memory_*`, `tasks`, `task_dependencies`, `task_events`, `task_claims`,
+  `deploy_artifacts`, `deploy_chains`, `deploy_gate_events`) are **trigger-enforced append-only** (`BEFORE UPDATE` /
+  `BEFORE DELETE` abort). `transitions` is **application-enforced** append-only
+  (no DB triggers in schema `v14`). Never truncate or rewrite rows in place to
   hide failures or satisfy a cleanup deadline.
-- Raw prompts, model transcripts, credentials, and `.env` values are **not**
-  persisted in ledger tables, deploy manifests, or dashboard responses.
+- Credentials and `.env` values are **not** persisted in ledger tables, deploy
+  manifests, or dashboard responses. Note that `loom gateway call`
+  (`fixture:gateway-call`) persists its JSON request body (including user
+  `prompt`) inside `outbox.payload`; the read-only dashboard `/api/snapshot`
+  explicitly omits raw `outbox[].payload`, `leases[].workspace`, and `domains`
+  host paths, and validates loopback `Host` headers.
 - Keep verified backups and release evidence hashes outside the runtime DB
   directory. Archival copies preserve SHA-256 digests so historical evidence
   stays verifiable; deletion applies only to disposable scratch/temp paths

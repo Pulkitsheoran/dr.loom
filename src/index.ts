@@ -1,5 +1,8 @@
 export type {
 	DashboardDeploySummary,
+	DashboardDomainSummary,
+	DashboardLeaseSummary,
+	DashboardOutboxSummary,
 	DashboardQueryOptions,
 	DashboardRunSummary,
 	DashboardServerOptions,

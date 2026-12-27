@@ -961,7 +961,7 @@ Verified on Bun `1.5.0`:
   exit 0.
 Merged in PR #61 (`dcbd669`).
 
-### P5 Slice 3 — install/upgrade/storage-failure drills and G5 packet (active)
+### P5 Slice 3 — install/upgrade/storage-failure drills and G5 packet (merged)
 
 1. **Objective and scope.** Verify the remaining P5 / G5 exit readiness items
    ([ROADMAP.md](ROADMAP.md#L668-L699)) — reproducible
@@ -1027,6 +1027,117 @@ Verified on Bun `1.5.0`:
   `bun tests/evals/p4-staging-deploy.ts` (`skipped: true`), `bun audit` (0
   vulnerabilities, 14 packages), `gitleaks` `dir` + `git` (0 leaks), and
   `git diff --check` — all exit 0.
+Merged in PR #62 (`399f7c6`).
+
+### P5 Slice 4 — Issue #63 remediation (PR #64 open, awaiting merge)
+
+1. **Objective and scope.** Resolve all six confirmed defects tracked in
+   [issue #63](https://github.com/ishansing/dr.loom/issues/63) from the PR
+   #58–#62 review (`399f7c6`):
+   - **R-001 (High):** enforce loopback `Host` header validation in
+     `createDashboardServer` to block cross-origin DNS rebinding.
+   - **R-002 (High):** redact `DashboardSnapshot.selectedRun` via explicit
+     non-sensitive allowlists for `outbox` (omit raw `payload` and `workspace`),
+     `leases` (omit raw `workspace`; expose hashed `workspaceRef` and
+     `expired`), and `domains` (omit raw `workspace`, `config` roots,
+     `cgroupLeaf`, and `endpoint`).
+   - **R-003 (Medium):** add `totals` and `truncated` metadata for `tasks`,
+     `outbox`, `domains`, and `deployChains`, and render accurate totals in
+     `renderDashboardHtml`.
+   - **R-005 (Medium):** surface legacy-only runs (`transitions`, `audit`,
+     `outbox`, `domains`) and killed-only `run:*` rows (`kills`) in the
+     dashboard Runs list with `legacy: true` (and single-query kill-scope lookup
+     instead of N+1 `getKillStatus`).
+   - **R-009 (Medium):** guard `new URL(req.url)` (`400`), add
+     `Allow: GET, HEAD` on `405`, reject empty/whitespace `?run=` (`400`), and
+     map `runKey` / scope validation errors to `400` instead of `500`.
+   - **R-008 / R-011 / R-014 (Medium/Low docs):** correct `docs/runbooks.md`
+     (bare `::1`, `transitions` trigger status, `fixture:gateway-call` prompt
+     persistence vs redacted dashboard), mark P5 Slice 3 merged in `SPEC.md` and
+     `decisions.md`.
+   - **Out of scope:** R-004 HTML projection expansion, R-006 G5 benchmark /
+     RO-FS / outage / lifecycle drills, R-007 gate/human-review closure, and
+     schema migrations. Note on **R-005:** `ALL_RUNS_CTE` keeps `kills`
+     `run:*` rows visible even if a malformed latch contains whitespace so an
+     engaged kill latch is never silently hidden from operators.
+2. **Environment and upstream.** Branch `fix/p5-issue-63-dashboard-docs` from
+   `origin/master` (`399f7c6`); zero new dependencies (`bun install
+   --frozen-lockfile` installed pinned devDependencies `@biomejs/biome@2.5.14`,
+   `@types/bun@1.4.2`, `typescript@5.9.3`). Local Bun `1.4.3` (SQLite `3.53.4`);
+   CI pins Bun `1.5.0`. Baseline: `bun run lint` exit 0 (79 files),
+   `bun run check` exit 0 (`tsc --noEmit`).
+3. **Architecture and file manifest.**
+   - `src/dashboard.ts` — `parseLoopbackHostHeader` (`isValidPort`) loopback
+     guard, extracted `handleDashboardRequest`, explicit non-sensitive
+     projection helpers (`DashboardLeaseSummary`, `DashboardOutboxSummary`,
+     `DashboardDomainSummary`), `totals`/`truncated` fields with
+     `formatTruncatedSuffix`, `UNION` query for legacy/killed runs with
+     `legacy` flag, single `kills` scope query, reused `hasDeploy` check,
+     `Allow: GET, HEAD`, guarded `new URL`, empty/invalid `run` → `400`,
+     accurate HTML counts & legacy badge.
+   - `src/index.ts` — export `DashboardDomainSummary`,
+     `DashboardLeaseSummary`, and `DashboardOutboxSummary`.
+   - `tests/dashboard.test.ts` — red-before-green regressions covering R-001,
+     R-002, R-003, R-005, and R-009.
+   - `docs/runbooks.md` — fix §4 bare `::1` note and §7 append-only / prompt
+     persistence statements.
+   - `SPEC.md`, `decisions.md` — Slice 3 merged status, Slice 4 contract, and
+     ADR-036.
+4. **Test matrix.** Non-loopback/spoofed/missing `Host` rejected (`403`) and
+   valid loopback `Host` (`127.0.0.1:<port>`, `[::1]:<port>`, `::1`) accepted;
+   `/api/snapshot` omits raw `outbox[].payload`, sentinel prompt, `leases[].workspace`,
+   and `domains` host paths while retaining safe hashes/metadata; 5 outbox
+   intents with `limit=2` report `totals.outbox === 5`, `truncated.outbox === true`,
+   and HTML displays `5 (showing 2 of 5)`; legacy-only `transitions` run and
+   killed-only `run:*` run appear in `runs.items` with `legacy: true` and
+   accurate `killed`; `PUT`/`OPTIONS` return `405` with `Allow: GET, HEAD`;
+   `?run=bad%20id` and `?run=` return `400`; `new URL` helper/error path
+   returns `400`.
+5. **Security and observability.** Fails closed on invalid `Host` before
+   routing/DB access; zero raw prompts, payloads, or absolute host paths in
+   `/api/snapshot`; `SECURITY_HEADERS` applied to all responses including `403`
+   and `400`; no secret logging; no schema changes.
+6. **Blast radius and rollback.** Scoped to `src/dashboard.ts`, `src/index.ts`
+   type exports, `tests/dashboard.test.ts`, and governance/runbook docs.
+   `DashboardSnapshot` intentionally removes raw `outbox[].payload`,
+   `leases[].workspace`, and raw `domains` paths (ADR-036). Reverts cleanly.
+7. **Definition of done.** Red-before-green tests, `bun run lint`,
+   `bun run check`, `bun test --coverage` (noting any sandbox/Bun-`1.4.3`
+   limits truthfully), `bun run drill`, `bun tests/evals/p4-deploy-golden.ts`,
+   ungated `p4-staging-deploy.ts`, `bun audit` (no auto-fix / no `--latest`),
+   `gitleaks`, `git diff --check`,
+   green upstream CI on pinned Bun `1.5.0`, and human review/merge by Ishan
+   Singh.
+
+**P5 Slice 4 local verification record (2026-12-27,
+`fix/p5-issue-63-dashboard-docs`):**
+- Red-before-green confirmed on `tests/dashboard.test.ts` (5 pass / 3 fail
+  hitting R-001 `200` vs `403`, R-002 leaked `SENTINEL_SECRET_PROMPT_12345`,
+  and R-003 missing `totals.outbox`).
+- `bun install --frozen-lockfile` — exit 0 (8 dev packages installed).
+- `bun run lint` — exit 0 (79 files, Biome).
+- `bun run check` — exit 0 (`tsc --noEmit`).
+- `git diff --check` — exit 0.
+- `bun test --coverage` (sandboxed, Bun `1.4.3` / SQLite `3.53.4`) — exit 1:
+  **345 pass / 5 fail / 3980 expect()** across 26 files (**`96.31%` funcs /
+  `97.19%` lines**; `src/dashboard.ts` **`100.00%` funcs / `96.21%` lines**;
+  baseline on this host before edit was 342 pass / 5 fail / 3920 expect(),
+  `96.31%` funcs / `97.31%` lines). All 8 tests in `tests/dashboard.test.ts`
+  and all tests in `tests/p5-drills.test.ts` pass; the 5 failures are the same
+  pre-existing sandbox/Bun-`1.4.3` failures (`gateway-channel.test.ts:376`,
+  `runner-direct.test.ts:689,710`, `runner-launch.test.ts:565`,
+  `schema-v2.test.ts:309`).
+- `bun run drill`, `bun tests/evals/p4-deploy-golden.ts`, and ungated
+  `bun tests/evals/p4-staging-deploy.ts` (`skipped: true`) — all exit 0.
+- `bun audit` — exit 0 (0 vulnerabilities, 14 packages).
+- `gitleaks 8.30.1` (archive SHA-256
+  `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, binary
+  SHA-256 `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`):
+  `dir` (`4.10 MB`) and `git` (`420 commits`, `4.40 MB`) — exit 0, no leaks
+  found.
+- Upstream CI on PR #64 (`67ce1f4`, pinned Bun `1.5.0`, run
+  [`52111605469`](https://github.com/ishansing/dr.loom/actions/runs/52111605469/job/161136707679))
+  — **SUCCESS** (re-run pending after review follow-up push).
 
 ### P3 / G3 preparation — draft, awaiting activation
 

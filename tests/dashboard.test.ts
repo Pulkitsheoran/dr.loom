@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import {
 	buildDashboardSnapshot,
 	createDashboardServer,
+	handleDashboardRequest,
 	renderDashboardHtml,
 } from "../src/dashboard.ts";
 import * as s from "../src/index.ts";
@@ -306,6 +307,516 @@ test("dashboard covers Previous pager, empty run tables, deploy rows, and HTTP b
 		expect(badBound.status).toBe(400);
 	} finally {
 		srv.stop(true);
+		f.cleanup();
+	}
+});
+
+test("issue #63 R-001: dashboard rejects non-loopback Host headers (DNS rebinding)", async () => {
+	const f = makeDbFixture();
+	const srv = createDashboardServer({
+		dbPath: f.dbPath,
+		hostname: "127.0.0.1",
+		port: 0,
+	});
+	const srv6 = createDashboardServer({
+		dbPath: f.dbPath,
+		hostname: "::1",
+		port: 0,
+	});
+	try {
+		const base = `http://127.0.0.1:${srv.port}`;
+		for (const badHost of [
+			"evil.example",
+			`evil.example:${srv.port}`,
+			"127.0.0.1.evil.example",
+			"127.0.0.1:notaport",
+			"127.0.0.1:99999",
+			"bad@127.0.0.1",
+		]) {
+			const res = await fetch(`${base}/api/snapshot?run=run-alpha`, {
+				headers: { Host: badHost },
+			});
+			expect(res.status).toBe(403);
+			expect(res.headers.get("content-security-policy")).toContain(
+				"default-src 'none'",
+			);
+			const text = await res.text();
+			expect(text).not.toContain("run-alpha");
+		}
+		const healthBad = await fetch(`${base}/healthz`, {
+			headers: { Host: "evil.example" },
+		});
+		expect(healthBad.status).toBe(403);
+
+		const okRes = await fetch(`${base}/api/snapshot`, {
+			headers: { Host: `127.0.0.1:${srv.port}` },
+		});
+		expect(okRes.status).toBe(200);
+
+		const base6 = `http://[::1]:${srv6.port}`;
+		const ok6 = await fetch(`${base6}/api/snapshot`, {
+			headers: { Host: `[::1]:${srv6.port}` },
+		});
+		expect(ok6.status).toBe(200);
+		const bad6 = await fetch(`${base6}/api/snapshot`, {
+			headers: { Host: "evil.example" },
+		});
+		expect(bad6.status).toBe(403);
+	} finally {
+		srv.stop(true);
+		srv6.stop(true);
+		f.cleanup();
+	}
+});
+
+test("issue #63 R-002: snapshot redacts raw outbox payloads, prompts, leases workspace, and domain paths", async () => {
+	const f = makeDbFixture();
+	const db = s.openDb(f.dbPath);
+	const sentinelPrompt = "SENTINEL_SECRET_PROMPT_12345";
+	try {
+		const now = Date.now();
+		const ctx: s.WriteContext = {
+			runId: "run-alpha",
+			threadId: "main",
+			workspace: "/fixture/run-alpha",
+			owner: "supervisor",
+			epoch: 1,
+			nowMs: now,
+		};
+		db.transaction(() => {
+			const aid = "00000000-0000-4000-8000-000000006201";
+			const iid = "00000000-0000-4000-8000-000000006202";
+			s.openAction(db, {
+				runId: ctx.runId,
+				threadId: ctx.threadId,
+				actionId: aid,
+				action: "fixture:gateway",
+				actor: "agent:gateway-ledger",
+				tier: "standard",
+			});
+			s.recordVerdict(db, {
+				runId: ctx.runId,
+				threadId: ctx.threadId,
+				actionId: aid,
+				actor: "human:ops",
+				decision: "allowed",
+				evidenceRef: "approval:gateway-fixture",
+			});
+			s.enqueueOutbox(db, ctx, {
+				intentId: iid,
+				actionId: aid,
+				kind: "fixture:gateway-call",
+				target: "fixture:gateway:fixture.chat",
+				payload: JSON.stringify({
+					callId: "00000000-0000-4000-8000-000000006203",
+					operationId: "fixture.chat",
+					body: JSON.stringify({
+						model: "fixture-model",
+						messages: [{ role: "user", content: sentinelPrompt }],
+					}),
+					estimateTokens: 100,
+				}),
+				replay: "reconcile",
+			});
+		}).immediate();
+		s.admitDomain(
+			db,
+			ctx,
+			{
+				domainId: "00000000-0000-4000-8000-000000006251",
+				endpoint: "crun:///fixture/secret-crun-state",
+				config: {
+					inputRoot: "/fixture/secret-input-root",
+					workspaceRoot: "/fixture/secret-work-root",
+					workerSha256: "a".repeat(64),
+				},
+				deadlineMs: now + 60_000,
+				authority: { kind: "root" },
+				profileVersion: 2,
+				backend: "crun",
+				artifactDigest: `sha256:${"c".repeat(64)}`,
+				cgroupLeaf: "secret-cgroup-leaf",
+			},
+			{
+				defaultEffect: "deny",
+				rules: [
+					{
+						scope: "global",
+						tool: "runner.launch",
+						pattern: "*",
+						effect: "allow",
+					},
+				],
+			},
+		);
+	} finally {
+		db.close();
+	}
+
+	const srv = createDashboardServer({
+		dbPath: f.dbPath,
+		hostname: "127.0.0.1",
+		port: 0,
+	});
+	try {
+		const res = await fetch(
+			`http://127.0.0.1:${srv.port}/api/snapshot?run=run-alpha`,
+		);
+		expect(res.status).toBe(200);
+		const text = await res.text();
+		expect(text).not.toContain(sentinelPrompt);
+		expect(text).not.toContain('"payload"');
+		expect(text).not.toContain("/fixture/run-alpha");
+		expect(text).not.toContain("/fixture/secret-input-root");
+		expect(text).not.toContain("/fixture/secret-work-root");
+		expect(text).not.toContain("/fixture/secret-crun-state");
+		expect(text).not.toContain("secret-cgroup-leaf");
+
+		const parsed = JSON.parse(text) as {
+			selectedRun: {
+				outbox: Array<{ payloadHash: string; attemptCount: number }>;
+				leases: Array<{ workspaceRef: string; expired: boolean }>;
+				domains: Array<{ domainId: string; unresolved: boolean }>;
+			};
+		};
+		expect(parsed.selectedRun.outbox[0]?.payloadHash).toMatch(/^[a-f0-9]{64}$/);
+		expect(parsed.selectedRun.outbox[0]?.attemptCount).toBe(0);
+		expect(parsed.selectedRun.leases[0]?.workspaceRef).toMatch(
+			/^ws:[a-f0-9]{12}$/,
+		);
+		expect(typeof parsed.selectedRun.leases[0]?.expired).toBe("boolean");
+		expect(parsed.selectedRun.domains[0]?.domainId).toBe(
+			"00000000-0000-4000-8000-000000006251",
+		);
+		expect(parsed.selectedRun.domains[0]?.unresolved).toBe(true);
+	} finally {
+		srv.stop(true);
+		f.cleanup();
+	}
+});
+
+test("issue #63 R-003, R-005, and R-009: accurate totals, legacy/killed runs, and HTTP contract fixes", async () => {
+	const f = makeDbFixture();
+	const db = s.openDb(f.dbPath);
+	try {
+		const now = Date.now();
+		const ctx: s.WriteContext = {
+			runId: "run-alpha",
+			threadId: "main",
+			workspace: "/fixture/run-alpha",
+			owner: "supervisor",
+			epoch: 1,
+			nowMs: now,
+		};
+		db.transaction(() => {
+			for (let i = 1; i <= 5; i++) {
+				const aid = `00000000-0000-4000-8000-00000000630${i}`;
+				const iid = `00000000-0000-4000-8000-00000000640${i}`;
+				s.openAction(db, {
+					runId: ctx.runId,
+					threadId: ctx.threadId,
+					actionId: aid,
+					action: "act",
+					actor: "agent:builder",
+					tier: "standard",
+					evidenceRef: `trace:t:${i}`,
+				});
+				s.recordVerdict(db, {
+					runId: ctx.runId,
+					threadId: ctx.threadId,
+					actionId: aid,
+					decision: "allowed",
+					actor: "human:ops",
+					evidenceRef: `approval:a:${i}`,
+				});
+				s.enqueueOutbox(db, ctx, {
+					intentId: iid,
+					actionId: aid,
+					kind: "fixture:noop",
+					target: `fixture:noop:${i}`,
+					payload: JSON.stringify({ i }),
+					replay: "reconcile",
+				});
+			}
+		}).immediate();
+		// Add legacy-only transitions run and killed-only ghost run.
+		db.query(
+			"INSERT INTO transitions (run_id, phase, status, resume_point) VALUES (?, ?, ?, ?)",
+		).run("legacy-only-run", "plan", "committed", "step-1");
+		s.engageKill(db, {
+			scope: "run:ghost-killed-run",
+			actor: "human:ops",
+			reason: "stop ghost",
+			evidenceRef: "trace:kill:ghost",
+			synthetic: true,
+		});
+	} finally {
+		db.close();
+	}
+
+	const srv = createDashboardServer({
+		dbPath: f.dbPath,
+		hostname: "127.0.0.1",
+		port: 0,
+	});
+	try {
+		const base = `http://127.0.0.1:${srv.port}`;
+
+		// R-003: true totals and truncation indicator in JSON and HTML.
+		const snapRes = await fetch(`${base}/api/snapshot?run=run-alpha&limit=2`);
+		expect(snapRes.status).toBe(200);
+		const snap = (await snapRes.json()) as {
+			runs: { total: number };
+			selectedRun: {
+				outbox: unknown[];
+				totals: {
+					tasks: number;
+					outbox: number;
+					domains: number;
+					deployChains: number;
+				};
+				truncated: {
+					tasks: boolean;
+					outbox: boolean;
+					domains: boolean;
+					deployChains: boolean;
+				};
+			};
+		};
+		expect(snap.selectedRun.outbox.length).toBe(2);
+		expect(snap.selectedRun.totals.outbox).toBe(5);
+		expect(snap.selectedRun.truncated.outbox).toBe(true);
+		expect(snap.runs.total).toBe(5);
+
+		const html = await (await fetch(`${base}/?run=run-alpha&limit=2`)).text();
+		expect(html).toContain("Unresolved outbox:</strong> 5 (showing 2 of 5)");
+
+		// R-005: legacy-only and killed-only runs appear in Runs list.
+		const listRes = await fetch(`${base}/api/snapshot?limit=10`);
+		const listJson = (await listRes.json()) as {
+			runs: {
+				total: number;
+				items: Array<{ runId: string; legacy: boolean; killed: boolean }>;
+			};
+		};
+		expect(listJson.runs.total).toBe(5);
+		const legacyRow = listJson.runs.items.find(
+			(r) => r.runId === "legacy-only-run",
+		);
+		const ghostRow = listJson.runs.items.find(
+			(r) => r.runId === "ghost-killed-run",
+		);
+		expect(legacyRow).toMatchObject({ legacy: true, killed: false });
+		expect(ghostRow).toMatchObject({ legacy: true, killed: true });
+		const listHtml = await (await fetch(`${base}/?limit=10`)).text();
+		expect(listHtml).toContain("legacy-only-run");
+		expect(listHtml).toContain("ghost-killed-run");
+		expect(listHtml).toContain("(legacy)");
+
+		// R-009: HTTP 405 Allow header and 400 validation errors.
+		for (const method of ["PUT", "POST", "DELETE", "OPTIONS"]) {
+			const mRes = await fetch(`${base}/api/snapshot`, { method });
+			expect(mRes.status).toBe(405);
+			expect(mRes.headers.get("allow")).toBe("GET, HEAD");
+		}
+		for (const badQuery of [
+			"run=bad%20id",
+			"run=",
+			"run=%20%20",
+			"run=bad%00id",
+		]) {
+			const bRes = await fetch(`${base}/api/snapshot?${badQuery}`);
+			expect(bRes.status).toBe(400);
+		}
+	} finally {
+		srv.stop(true);
+		f.cleanup();
+	}
+});
+
+test("PR #64 review follow-up: bare ::1, missing/duplicate Host, malformed URL, and direct unit totals", async () => {
+	const f = makeDbFixture();
+	try {
+		// Bare ::1 accepted; missing and comma-joined duplicate Host rejected.
+		const bare6 = handleDashboardRequest(
+			new Request("http://127.0.0.1/healthz", { headers: { host: "::1" } }),
+			{ dbPath: f.dbPath },
+		);
+		expect(bare6.status).toBe(200);
+
+		const missingHost = handleDashboardRequest(
+			{
+				method: "GET",
+				headers: new Headers(),
+				url: "http://127.0.0.1/api/snapshot",
+			} as Request,
+			{ dbPath: f.dbPath },
+		);
+		expect(missingHost.status).toBe(403);
+		expect(missingHost.headers.get("content-security-policy")).toContain(
+			"default-src 'none'",
+		);
+
+		const dupHost = handleDashboardRequest(
+			{
+				method: "GET",
+				headers: new Headers({ host: "127.0.0.1, evil.example" }),
+				url: "http://127.0.0.1/api/snapshot",
+			} as Request,
+			{ dbPath: f.dbPath },
+		);
+		expect(dupHost.status).toBe(403);
+
+		// Malformed URL triggers guarded 400 branch with security headers.
+		const badUrl = handleDashboardRequest(
+			{
+				method: "GET",
+				headers: new Headers({ host: "127.0.0.1" }),
+				url: "http://[::1",
+			} as Request,
+			{ dbPath: f.dbPath },
+		);
+		expect(badUrl.status).toBe(400);
+		expect(badUrl.headers.get("content-security-policy")).toContain(
+			"default-src 'none'",
+		);
+		expect(await badUrl.json()).toEqual({
+			ok: false,
+			error: "Invalid request URL",
+		});
+
+		// Direct unit check of totals/truncated across tasks, outbox, domains, and deployChains.
+		const { mkdirSync, writeFileSync } = await import("node:fs");
+		const db = s.openDb(f.dbPath);
+		try {
+			const now = Date.now();
+			const ctx: s.WriteContext = {
+				runId: "run-alpha",
+				threadId: "main",
+				workspace: "/fixture/run-alpha",
+				owner: "supervisor",
+				epoch: 1,
+				nowMs: now,
+			};
+			// Seed 2 extra tasks (3 total including task-1 from fixture).
+			for (const taskId of ["task-2", "task-3"]) {
+				s.createTask(db, ctx, { taskId, kind: "code", role: "developer" });
+			}
+			// Seed 3 unresolved outbox intents.
+			db.transaction(() => {
+				for (let i = 1; i <= 3; i++) {
+					const aid = `00000000-0000-4000-8000-00000000650${i}`;
+					const iid = `00000000-0000-4000-8000-00000000660${i}`;
+					s.openAction(db, {
+						runId: ctx.runId,
+						threadId: ctx.threadId,
+						actionId: aid,
+						action: "act",
+						actor: "agent:builder",
+						tier: "standard",
+						evidenceRef: `trace:u:${i}`,
+					});
+					s.recordVerdict(db, {
+						runId: ctx.runId,
+						threadId: ctx.threadId,
+						actionId: aid,
+						decision: "allowed",
+						actor: "human:ops",
+						evidenceRef: `approval:u:${i}`,
+					});
+					s.enqueueOutbox(db, ctx, {
+						intentId: iid,
+						actionId: aid,
+						kind: "fixture:noop",
+						target: `fixture:noop:u:${i}`,
+						payload: JSON.stringify({ i }),
+						replay: "reconcile",
+					});
+				}
+			}).immediate();
+			// Seed 3 domains.
+			const allowLaunch: s.PolicyConfig = {
+				defaultEffect: "deny",
+				rules: [
+					{
+						scope: "global",
+						tool: "runner.launch",
+						pattern: "*",
+						effect: "allow",
+					},
+				],
+			};
+			for (let i = 1; i <= 3; i++) {
+				const domainWs = `/fixture/u-ws-${i}`;
+				s.acquireWorkspaceLease(db, {
+					runId: ctx.runId,
+					workspace: domainWs,
+					owner: ctx.owner,
+					ttlMs: 120_000,
+					nowMs: now,
+				});
+				s.admitDomain(
+					db,
+					{ ...ctx, workspace: domainWs },
+					{
+						domainId: `00000000-0000-4000-8000-00000000670${i}`,
+						endpoint: `crun:///fixture/u-crun-${i}`,
+						config: {
+							inputRoot: `/fixture/u-in-${i}`,
+							workspaceRoot: `/fixture/u-work-${i}`,
+							workerSha256: "a".repeat(64),
+						},
+						deadlineMs: now + 60_000,
+						authority: { kind: "root" },
+						profileVersion: 2,
+						backend: "crun",
+						artifactDigest: `sha256:${"c".repeat(64)}`,
+						cgroupLeaf: `u-leaf-${i}`,
+					},
+					allowLaunch,
+				);
+			}
+			// Seed 3 deploy chains.
+			for (let i = 1; i <= 3; i++) {
+				const artDir = join(f.root, `u-art-${i}`);
+				mkdirSync(artDir, { recursive: true });
+				writeFileSync(join(artDir, "index.js"), `export const v=${i};\n`);
+				s.proposeDeploy(db, ctx, {
+					actionId: `00000000-0000-4000-8000-00000000680${i}`,
+					environment: "staging",
+					manifest: s.buildDeployManifest(artDir),
+					targetStore: `store:u-${i}`,
+					reason: "deploy",
+					why: `unit totals ${i}`,
+					actor: "agent:builder",
+				});
+			}
+
+			const snap = buildDashboardSnapshot(db, { runId: "run-alpha", limit: 2 });
+			expect(snap.selectedRun?.tasks.length).toBe(2);
+			expect(snap.selectedRun?.outbox.length).toBe(2);
+			expect(snap.selectedRun?.domains.length).toBe(2);
+			expect(snap.selectedRun?.deployChains.length).toBe(2);
+			expect(snap.selectedRun?.totals).toEqual({
+				tasks: 3,
+				outbox: 3,
+				domains: 3,
+				deployChains: 3,
+			});
+			expect(snap.selectedRun?.truncated).toEqual({
+				tasks: true,
+				outbox: true,
+				domains: true,
+				deployChains: true,
+			});
+			const html = renderDashboardHtml(snap);
+			expect(html).toContain("Tasks (showing 2 of 3)");
+			expect(html).toContain("Recent deploys (showing 2 of 3)");
+			expect(html).toContain("Unresolved outbox:</strong> 3 (showing 2 of 3)");
+		} finally {
+			db.close();
+		}
+	} finally {
 		f.cleanup();
 	}
 });
