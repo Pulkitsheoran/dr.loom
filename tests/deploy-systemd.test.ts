@@ -1258,3 +1258,51 @@ test("systemd adapter G4 negative drills: double-failed rollback escalation and 
 		f.cleanup();
 	}
 });
+
+test("R-005: defaultProbe cancels response body to avoid connection leaks", async () => {
+	const f = makeFixture();
+	const m1 = s.buildDeployManifest(f.v1Dir);
+	let cancelled = false;
+	const fetchSpy = spyOn(globalThis, "fetch").mockResolvedValueOnce(
+		new Response(
+			new ReadableStream({
+				start(controller) {
+					controller.enqueue(new TextEncoder().encode("ok"));
+					controller.close();
+				},
+				cancel() {
+					cancelled = true;
+				},
+			}),
+			{ status: 200 },
+		),
+	);
+	try {
+		const adapter = createSystemdDeployAdapter({
+			targetStore: "store:staging",
+			targetDir: f.targetDir,
+			artifactRoot: f.artifactRoot,
+			serviceName: "loom-staging.service",
+			healthUrl: "http://127.0.0.1:9999/health",
+			resolveArtifactDir: () => f.v1Dir,
+			runCommand: f.runCommand,
+		});
+		const applied = await adapter.applyStep({
+			environment: "staging",
+			direction: "up",
+			stepId: "bundle",
+			manifestSha256: m1.manifestSha256,
+			targetStore: "store:staging",
+			actionId: "00000000-0000-4000-8000-000000005201",
+			intentId: "00000000-0000-4000-8000-000000005202",
+			attemptId: "00000000-0000-4000-8000-000000005203",
+		});
+		expect(applied.outcome).toBe("applied");
+		const insp = await adapter.inspect("store:staging");
+		expect(insp.healthy).toBe(true);
+		expect(cancelled).toBe(true);
+	} finally {
+		fetchSpy.mockRestore();
+		f.cleanup();
+	}
+});
