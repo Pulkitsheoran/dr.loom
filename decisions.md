@@ -3818,6 +3818,15 @@ user-service staging adapter merged in PR #55 (`8b020e9`).
    (R-002) passed on `109ad41` (`0c37b5372199…`, unit `active`, HTTP 200).
    G4 closure awaits explicit owner disposition following AI review draft
    `G4-20261220-01-AI-01` (`research/reviews/2026-12-20-p4-g4-gate-109ad41.md`).
+3. **G4 closure packet maintenance update (2026-12-27,
+   `chore/trivy-refresh-2026-12-27`):** owner directed bumping CI/host Bun to
+   `1.5.0` (verified green across 334 tests; pinned container rootfs
+   `0cdf75fb…` stays at Bun `1.4.4` until rebuilt so rootfs manifest and scan
+   basis remain intact), extending the OpenRouter fixture allowance to
+   `2027-01-08T00:00:00Z`, and folding the `2026-12-27` Trivy DB refresh
+   (`a109e73f…`, 229 findings, 0 fixable, +2 unfixed MEDIUM `CVE-2026-120664`,
+   2 unfixed MEDIUM→HIGH `CVE-2026-146838`) into the G4 closure packet. Human
+   sign-off on `G4-20261220-01-AI-01` remains `PENDING` (AI cannot self-sign).
 3. **Option C (deferred):** G4 is scoped to **bundle-only** swaps for the first
    supported target profile; real app SQLite migration/backup-restore adapters
    remain deferred until a target profile ships app schema migrations.
