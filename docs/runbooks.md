@@ -117,3 +117,35 @@ to the new staged release **before** running `systemctl --user restart <unit>`.
 - **R-004 (remaining):** keep `fixture:` / `synthetic: true` outbox labels until a separately authorized production-qualified deploy profile exists.
 - **R-005 (remaining):** add optional `targetStore` filtering to `deriveCurrentDeployHash` if an environment ever hosts multiple target stores.
 - **Option C:** app SQLite migration / backup-restore target adapter remains deferred until a target ships app schema migrations alongside bundles.
+
+## 7. Audit retention, secret handling, and troubleshooting
+
+### Retention, archival, and deletion policy
+
+- SQLite ledger tables (`transitions`, `audit`, `deploy_gate_events`, `memory_*`,
+  `outbox`) are **append-only**. Never truncate or rewrite rows in place to
+  hide failures or satisfy a cleanup deadline.
+- Raw prompts, model transcripts, credentials, and `.env` values are **not**
+  persisted in ledger tables, deploy manifests, or dashboard responses.
+- Keep verified backups and release evidence hashes outside the runtime DB
+  directory. Archival copies preserve SHA-256 digests so historical evidence
+  stays verifiable; deletion applies only to disposable scratch/temp paths
+  after unresolved actions and domains are reconciled.
+
+### Failed upgrade rollback
+
+- Runtime SQLite schema migrations are forward-only (`v2` → `v14`).
+- If an upgrade fails or reports a schema mismatch, **stop mutating the live
+  DB**, preserve it for diagnosis, restore the pre-upgrade checkpointed backup
+  copy (matching its recorded SHA-256) into a **separate target path**, and
+  verify with `loom audit --db <copy> --json` and `loom dashboard` before
+  switching operators over.
+
+### Quick troubleshooting
+
+| Symptom | Cause | Action |
+| --- | --- | --- |
+| `loom dashboard` returns `503` without path | Missing, unreadable, or corrupt DB | Check file permissions/disk space; never expect read-only commands to create a store. Restore from backup if corrupt. |
+| Mutating write throws on read-only FS / disk full | Storage pressure or `0o444` DB | Admission fails closed safely; free space / fix ownership and inspect `loom audit` before resuming. |
+| Write rejected after operator disconnect | Workspace lease expired (`ttlMs`) | Acquire a fresh higher-epoch lease and confirm `loom kill status` + pending actions before continuing. |
+| `confirm` refuses after `restart` failure | Unsettled step intent (R-004) | Inspect unit + `readlink -f <target-dir>/current`, run `loom deploy reconcile` as `human:`, then `confirm`. |

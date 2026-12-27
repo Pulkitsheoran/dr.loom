@@ -882,7 +882,7 @@ Verified on Bun `1.5.0`:
   vulnerabilities, 14 packages), and `git diff --check` — all exit 0.
 Merged in PR #60 (`644d4d6`).
 
-### P5 Slice 2 — read-only operator projections and local dashboard (active)
+### P5 Slice 2 — read-only operator projections and local dashboard (merged)
 
 1. **Objective and scope.** Deliver the P5 read-only dashboard/CLI projections
    ([ROADMAP.md](ROADMAP.md#L668-L673)): run/task/phase, lease/kill state,
@@ -959,6 +959,74 @@ Verified on Bun `1.5.0`:
   `bun tests/evals/p4-staging-deploy.ts` (`skipped: true`), `bun audit` (0
   vulnerabilities, 14 packages), and `gitleaks` `dir` + `git` (0 leaks) — all
   exit 0.
+Merged in PR #61 (`dcbd669`).
+
+### P5 Slice 3 — install/upgrade/storage-failure drills and G5 packet (active)
+
+1. **Objective and scope.** Verify the remaining P5 / G5 exit readiness items
+   ([ROADMAP.md](ROADMAP.md#L668-L699)) — reproducible
+   fresh install, prior-schema upgrade (`v1` → `v14`), backup/restore on a
+   separate target, failed-upgrade restore-based rollback, storage-failure
+   safety (read-only DB, corrupt DB, missing DB, operator lease expiry /
+   dashboard outage independence), supply-chain pin checks, concise retention /
+   secret-handling / troubleshooting runbook additions, and a truthful G5
+   evidence map ready for independent review and owner disposition. Minimal
+   hardening fix in `src/dashboard.ts` wraps `openExistingDb` so corrupt /
+   unreadable DBs return `503` instead of throwing. No G5 closure claim or
+   production authority is granted by this slice alone.
+2. **Environment and upstream.** Baseline `master` at `dcbd669` (PR #61); Bun
+   `1.5.0` (pinned rootfs `0cdf75fb…` stays Bun `1.4.4`); coverage baseline
+   **342 pass / 0 fail / 3908 expect()** (**`97.13%` funcs / `93.89%` lines**).
+3. **Architecture and file manifest.**
+   - `tests/p5-drills.test.ts` *(new)* — portable operational drills: fresh
+     install + CLI/dashboard smoke, WAL-checkpointed backup/restore on a
+     separate target with SHA-256 verification, legacy schema upgrade (`v1` →
+     `v14`) + failed-upgrade backup restore rollback, read-only / corrupt /
+     missing DB admission safety, lease-expiry & dashboard-outage independence,
+     and dependency/license/CI pin checks.
+   - `docs/runbooks.md` — add §7 covering audit/artifact retention, secret
+     handling, failed-upgrade rollback, and quick troubleshooting.
+   - `research/pi/67-p5-g5-evidence-map.md` *(new)* — G5 exit evidence map,
+     support matrix, recurring maintenance dates, and explicit remaining
+     review/approval gates.
+4. **Test matrix.** Fresh DB init → `loom status`/`audit`/`dashboard`; backup
+   SHA-256 + separate-target restore preserving run/task/deploy/audit rows;
+   legacy `v1` → `v14` upgrade preserving records; faulted migration failing
+   closed without corrupting backup and restoring cleanly; `0o444` read-only DB
+   refusing writes while read-only audit/dashboard keep serving; corrupt DB
+   failing closed (`503` on dashboard, non-zero CLI, no host-path leak);
+   missing DB never created; expired lease blocking writes with no dashboard
+   running; `package.json` zero runtime deps, MIT license, `bun.lock` present,
+   CI pinned to `bun-version: 1.5.0` and `--frozen-lockfile`.
+5. **Security and observability.** No secrets, raw prompts, internal IPs, or
+   hostnames; throwaway temp stores only; error paths must never expose raw
+   host paths or stack traces; `gitleaks` `dir` + `git` and `bun audit` clean.
+6. **Blast radius and rollback.** Drill tests, runbook/evidence docs, and a
+   minimal `try/catch` in `src/dashboard.ts` returning `503` on
+   `openExistingDb` failure (found by the corrupt-DB drill); zero changes to
+   ledger, deploy, runner, schema, or lockfile. Reverts cleanly.
+7. **Definition of done.** Spec-first commit, `bun run fmt && bun run lint`,
+   `bun run check`, `bun test --coverage` (>= `97.13%` funcs / `93.89%` lines),
+   `bun run drill`, `bun tests/evals/p4-deploy-golden.ts`, ungated
+   `p4-staging-deploy.ts`, `bun audit`, `gitleaks` (`dir` + `git`),
+   `git diff --check`, >=5 atomic Conventional Commits.
+
+**P5 Slice 3 implementation record (2026-12-27, `feat/p5-drills-g5-packet`):**
+added portable operational drills (`tests/p5-drills.test.ts`), fixed a real
+unhandled-open bug caught by the corrupt-DB drill (`src/dashboard.ts` now
+returns `503` when `openExistingDb` throws), added retention / secret-handling /
+upgrade-rollback / troubleshooting guidance (`docs/runbooks.md` §7), and
+compiled the pending G5 evidence map (`research/pi/67-p5-g5-evidence-map.md`).
+Verified on Bun `1.5.0`:
+- `bun run fmt && bun run lint` — exit 0 (79 files, Biome).
+- `bun run check` — exit 0 (`tsc --noEmit`).
+- `bun test --coverage` (unsandboxed, Bun `1.5.0`) — exit 0, **347 pass /
+  0 fail / 3941 expect()** across 26 files (**`97.13%` funcs / `93.89%` lines**;
+  `src/dashboard.ts` **`100.00%` funcs / `97.92%` lines**).
+- `bun run drill`, `bun tests/evals/p4-deploy-golden.ts`, ungated
+  `bun tests/evals/p4-staging-deploy.ts` (`skipped: true`), `bun audit` (0
+  vulnerabilities, 14 packages), `gitleaks` `dir` + `git` (0 leaks), and
+  `git diff --check` — all exit 0.
 
 ### P3 / G3 preparation — draft, awaiting activation
 

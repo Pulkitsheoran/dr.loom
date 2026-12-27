@@ -377,7 +377,17 @@ export function createDashboardServer(options: DashboardServerOptions) {
 				);
 			}
 			const runId = url.searchParams.get("run") ?? undefined;
-			const db = openExistingDb(options.dbPath, true);
+			let db: Database;
+			try {
+				db = openExistingDb(options.dbPath, true);
+			} catch {
+				return reply(
+					JSON.stringify({ ok: false, error: "Database unavailable" }),
+					503,
+					"application/json; charset=utf-8",
+					isHead,
+				);
+			}
 			try {
 				const snapshot = buildDashboardSnapshot(db, {
 					...(runId ? { runId } : {}),
