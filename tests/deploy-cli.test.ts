@@ -667,3 +667,179 @@ test("loom deploy validates flags, rejects digest mismatch and missing chains, a
 		f.cleanup();
 	}
 }, 15_000);
+
+test("loom deploy surfaces safe R-003 refusal diagnostics without leaking host paths", () => {
+	const f = makeFixture();
+	const v2Dir = join(f.artifactRoot, "v2");
+	mkdirSync(join(v2Dir, "app"), { recursive: true });
+	writeFileSync(join(v2Dir, "app", "index.js"), "export const v=2;\n");
+	const db = s.openDb(f.dbPath);
+	try {
+		const now = Date.now();
+		s.acquireWorkspaceLease(db, {
+			runId: "deploy-cli-run",
+			workspace: "/fixture/deploy-cli-prod",
+			owner: "supervisor",
+			ttlMs: 120_000,
+			nowMs: now,
+		});
+		s.createGrant(db, {
+			grantId: "deploy-cli-prod-grant",
+			runId: "deploy-cli-run",
+			threadId: "prod",
+			tool: "deploy:prod",
+			pattern: "*",
+			expiresAt: now + 120_000,
+			actor: "human:admin",
+			evidenceRef: "approval:deploy-cli-prod-grant",
+		});
+	} finally {
+		db.close();
+	}
+	try {
+		const stageId = "00000000-0000-4000-8000-000000004201";
+		const prodId = "00000000-0000-4000-8000-000000004202";
+		const prodCtx = [
+			"--db",
+			f.dbPath,
+			"--run",
+			"deploy-cli-run",
+			"--thread",
+			"prod",
+			"--workspace",
+			"/fixture/deploy-cli-prod",
+			"--owner",
+			"supervisor",
+			"--epoch",
+			"1",
+		];
+
+		expect(
+			runCli([
+				"deploy",
+				"propose",
+				...f.ctxArgs,
+				"--action",
+				stageId,
+				"--env",
+				"staging",
+				"--artifact-dir",
+				f.v1Dir,
+				"--target-store",
+				"store:staging",
+				"--reason",
+				"deploy",
+				"--why",
+				"r003 staging",
+				"--actor",
+				"agent:builder",
+				"--json",
+			]).exitCode,
+		).toBe(0);
+
+		// Mismatched manifest at verify gate surfaces exact safe reason.
+		const badVerify = runCli([
+			"deploy",
+			"verify",
+			...f.ctxArgs,
+			"--action",
+			stageId,
+			"--artifact-dir",
+			v2Dir,
+			"--actor",
+			"system:verifier",
+			"--evidence",
+			"trace:verify:r003-4201",
+			"--json",
+		]);
+		expect(badVerify.exitCode).toBe(1);
+		expect(JSON.parse(badVerify.stderr).reason).toBe(
+			"Stale or mismatched manifest hash at verify gate",
+		);
+
+		// Environment separation violation surfaces exact safe reason.
+		const envSep = runCli([
+			"deploy",
+			"propose",
+			...prodCtx,
+			"--action",
+			prodId,
+			"--env",
+			"prod",
+			"--artifact-dir",
+			f.v1Dir,
+			"--target-store",
+			"store:staging",
+			"--reason",
+			"deploy",
+			"--why",
+			"r003 env sep",
+			"--actor",
+			"human:proposer",
+			"--json",
+		]);
+		expect(envSep.exitCode).toBe(1);
+		expect(JSON.parse(envSep.stderr).reason).toMatch(
+			/^Environment separation violation:/,
+		);
+
+		// Production self-authorization surfaces exact safe reason.
+		expect(
+			runCli([
+				"deploy",
+				"propose",
+				...prodCtx,
+				"--action",
+				prodId,
+				"--env",
+				"prod",
+				"--artifact-dir",
+				f.v1Dir,
+				"--target-store",
+				"store:prod",
+				"--reason",
+				"deploy",
+				"--why",
+				"r003 prod",
+				"--actor",
+				"human:proposer",
+				"--json",
+			]).exitCode,
+		).toBe(0);
+		expect(
+			runCli([
+				"deploy",
+				"verify",
+				...prodCtx,
+				"--action",
+				prodId,
+				"--artifact-dir",
+				f.v1Dir,
+				"--actor",
+				"system:verifier",
+				"--evidence",
+				"trace:verify:r003-4202",
+				"--json",
+			]).exitCode,
+		).toBe(0);
+		const selfAuth = runCli([
+			"deploy",
+			"authorize",
+			...prodCtx,
+			"--action",
+			prodId,
+			"--actor",
+			"human:proposer",
+			"--evidence",
+			"approval:r003-4202",
+			"--json",
+		]);
+		expect(selfAuth.exitCode).toBe(1);
+		expect(JSON.parse(selfAuth.stderr).reason).toBe(
+			"Production self-authorization is forbidden",
+		);
+		expect(selfAuth.stderr).not.toContain(f.root);
+	} finally {
+		f.cleanup();
+	}
+}, 15_000);

@@ -724,6 +724,16 @@ export function proposeDeploy(
 		.immediate();
 }
 
+function assertChainPending(db: Database, chain: DeployChainRecord): void {
+	const parent = getAction(db, {
+		runId: chain.runId,
+		threadId: chain.threadId,
+		actionId: chain.actionId,
+	});
+	if (parent && parent.outcome !== "pending")
+		throw new Error("Deploy chain is already terminal; cannot advance gate");
+}
+
 export function verifyDeploy(
 	db: Database,
 	ctx: WriteContext,
@@ -744,6 +754,7 @@ export function verifyDeploy(
 			assertNotKilled(db, ctx.runId);
 			const chain = requireChain(db, input.actionId);
 			assertChainContext(chain, ctx);
+			assertChainPending(db, chain);
 			if (!chain.gates.some((g) => g.gate === "propose"))
 				throw new Error("Gate 1 (propose) required before verify");
 			if (chain.manifestSha256 !== verified.manifestSha256)
@@ -791,6 +802,7 @@ export function authorizeDeploy(
 			assertNotKilled(db, ctx.runId);
 			const chain = requireChain(db, input.actionId);
 			assertChainContext(chain, ctx);
+			assertChainPending(db, chain);
 			if (
 				!chain.gates.some((g) => g.gate === "verify" && g.outcome === "passed")
 			)

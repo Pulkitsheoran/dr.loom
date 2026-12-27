@@ -1483,3 +1483,78 @@ test("round-2 blockers: reserved bundle step, confirm-order hash, not-applied se
 		v2.cleanup();
 	}
 });
+
+test("R-005: verifyDeploy and authorizeDeploy reject already terminal chains", async () => {
+	const v1 = makeArtifact({ "app.js": "export const ok = 1;\n" });
+	const f = setup();
+	try {
+		const m1 = buildDeployManifest(v1.dir);
+		const target = fakeTarget();
+		f.grantEnv(f.stagingCtx, "staging");
+		const actionId = "00000000-0000-4000-8000-000000005101";
+		proposeDeploy(f.db, f.stagingCtx, {
+			actionId,
+			environment: "staging",
+			manifest: m1,
+			targetStore: "store:term",
+			reason: "deploy",
+			why: "terminal guard test",
+			actor: "agent:builder",
+		});
+		verifyDeploy(f.db, f.stagingCtx, {
+			actionId,
+			actor: "system:verifier",
+			artifactDir: v1.dir,
+			evidenceRef: "trace:verify:5101",
+		});
+		authorizeDeploy(f.db, f.stagingCtx, {
+			actionId,
+			actor: "human:ops",
+			evidenceRef: "approval:5101",
+		});
+		expect(
+			(
+				await executeDeploy(
+					f.db,
+					f.stagingCtx,
+					{ actionId },
+					target,
+					f.relayPolicy,
+				)
+			).ok,
+		).toBe(true);
+		expect(
+			(
+				await confirmDeploy(
+					f.db,
+					f.stagingCtx,
+					{
+						actionId,
+						actor: "system:health",
+						evidenceRef: "trace:health:5101",
+					},
+					target,
+				)
+			).confirmed,
+		).toBe(true);
+
+		expect(() =>
+			verifyDeploy(f.db, f.stagingCtx, {
+				actionId,
+				actor: "system:verifier",
+				artifactDir: v1.dir,
+				evidenceRef: "trace:verify:5101-dup",
+			}),
+		).toThrow(/terminal/i);
+		expect(() =>
+			authorizeDeploy(f.db, f.stagingCtx, {
+				actionId,
+				actor: "human:ops",
+				evidenceRef: "approval:5101-dup",
+			}),
+		).toThrow(/terminal/i);
+	} finally {
+		f.db.close();
+		v1.cleanup();
+	}
+});
