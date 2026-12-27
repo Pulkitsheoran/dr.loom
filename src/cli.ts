@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { createDashboardServer } from "./dashboard.ts";
 import {
 	authorizeDeploy,
 	buildDeployManifest,
@@ -163,6 +164,8 @@ async function main(): Promise<void> {
 				"linked-action": { type: "string" },
 				why: { type: "string" },
 				attempt: { type: "string" },
+				host: { type: "string" },
+				port: { type: "string" },
 			},
 		});
 	} catch {
@@ -185,6 +188,7 @@ async function main(): Promise<void> {
 			"task",
 			"gateway",
 			"deploy",
+			"dashboard",
 		].includes(cmd) ||
 		positionals.length >
 			(cmd === "kill" ||
@@ -367,6 +371,7 @@ async function main(): Promise<void> {
 								"json",
 							],
 		"check-framework": ["framework-root", "skills-root", "json"],
+		dashboard: ["db", "host", "port", "json"],
 		deploy:
 			deployOperation === "status"
 				? ["db", "action", "env", "json"]
@@ -493,10 +498,11 @@ async function main(): Promise<void> {
 					"task",
 					"gateway",
 					"deploy",
+					"dashboard",
 				],
 				syntheticOnly: true,
 			},
-			"usage: loom <init|record|status|check-framework|kill|audit|recover|memory|task|gateway|deploy> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\ntask <create|claim|complete|list>: --db PATH [--run ID --thread ID --workspace WS --owner OWNER --epoch N] [--task ID --kind KIND --role planner|developer|reviewer|worker --depends-on ID ... | --task ID --max-parallel N [--actor A] | --task ID --evidence REF [--actor A] | (list: --run ID)]\nmemory <write|retrieve|approve|quarantine|de-flag|consolidate|blast-radius|promote>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N | --record ID --approval-action ID --evidence REF | --record ID --from-record ID --into-record ID --body TEXT --evidence REF]\ngateway check: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --estimate N [--inflight N] (read-only reserve check)\ngateway call: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --actor human:ID [--prompt TEXT] (one bounded ADR-033 fixture call; key from supervisor env/env-file, ledger DB created if absent; denied while unresolved gateway intents exist for the run)\ngateway reconcile: --db PATH --intent ID --outcome applied|unknown --actor human:ID --evidence REF (trusted human reconciliation of the latest dispatch attempt; not-applied is host-API only)\ngateway cancel: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --intent ID --actor human:ID --evidence REF (trusted human abandonment of an unresolved gateway intent without replay)\ndeploy <propose|verify|authorize|execute|confirm|reconcile|status>: --db PATH (status is read-only with --action ID and/or --env staging|prod; gates require --run --thread --workspace --owner --epoch --action ID; execute/confirm require --target-store --target-dir --artifact-root --service --health-url)",
+			"usage: loom <init|record|status|check-framework|kill|audit|recover|memory|task|gateway|deploy|dashboard> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\ntask <create|claim|complete|list>: --db PATH [--run ID --thread ID --workspace WS --owner OWNER --epoch N] [--task ID --kind KIND --role planner|developer|reviewer|worker --depends-on ID ... | --task ID --max-parallel N [--actor A] | --task ID --evidence REF [--actor A] | (list: --run ID)]\nmemory <write|retrieve|approve|quarantine|de-flag|consolidate|blast-radius|promote>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N | --record ID --approval-action ID --evidence REF | --record ID --from-record ID --into-record ID --body TEXT --evidence REF]\ngateway check: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --estimate N [--inflight N] (read-only reserve check)\ngateway call: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --actor human:ID [--prompt TEXT] (one bounded ADR-033 fixture call; key from supervisor env/env-file, ledger DB created if absent; denied while unresolved gateway intents exist for the run)\ngateway reconcile: --db PATH --intent ID --outcome applied|unknown --actor human:ID --evidence REF (trusted human reconciliation of the latest dispatch attempt; not-applied is host-API only)\ngateway cancel: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --intent ID --actor human:ID --evidence REF (trusted human abandonment of an unresolved gateway intent without replay)\ndeploy <propose|verify|authorize|execute|confirm|reconcile|status>: --db PATH (status is read-only with --action ID and/or --env staging|prod; gates require --run --thread --workspace --owner --epoch --action ID; execute/confirm require --target-store --target-dir --artifact-root --service --health-url)\ndashboard: --db PATH [--host 127.0.0.1] [--port N] (read-only loopback operator dashboard; zero write authority)",
 		);
 		return;
 	}
@@ -1037,6 +1043,31 @@ async function main(): Promise<void> {
 		}
 		return;
 	}
+	if (cmd === "dashboard") {
+		const hostname = values.host ?? "127.0.0.1";
+		const portRaw = values.port;
+		let port = 0;
+		if (portRaw !== undefined) {
+			if (!/^\d+$/.test(portRaw) || Number(portRaw) > 65535)
+				throw new CliError("--port requires an integer between 0 and 65535");
+			port = Number(portRaw);
+		}
+		const srv = createDashboardServer({ dbPath, hostname, port });
+		const url = `http://${hostname.includes(":") && !hostname.startsWith("[") ? `[${hostname}]` : hostname}:${srv.port}`;
+		emit(
+			{ ok: true, readOnly: true, url, port: srv.port },
+			`Loom read-only dashboard listening on ${url}`,
+		);
+		await new Promise<void>((resolveStop) => {
+			const stop = () => {
+				srv.stop(true);
+				resolveStop();
+			};
+			process.once("SIGINT", stop);
+			process.once("SIGTERM", stop);
+		});
+		return;
+	}
 	if (cmd === "deploy") {
 		if (deployOperation === "status") {
 			const actionId = values.action;
@@ -1455,6 +1486,7 @@ const memoryErrorPrefixes = [
 	"Artifact bytes do not match stored manifest",
 	"Migration step ",
 	"Irreversible migrations require",
+	"Dashboard must bind to a loopback",
 ];
 
 try {

@@ -3858,10 +3858,11 @@ binding conditions:
 **G4 CLOSED & P5 kickoff — 2026-12-27:** PR #59 merged at `5d1fe24` (CI green
 on Bun `1.5.0`), finalizing **G4 CLOSED** for the bundle-only `systemd --user`
 staging profile under all five conditions above. Owner directed starting **P5**
-with the recommended sequence: **Slice 1** (`feat/p5-ops-hardening`, active:
+with the recommended sequence: **Slice 1** (merged in PR #60, `644d4d6`:
 R-003/R-005 fixes + `docs/runbooks.md` incl. R-004 symlink-before-restart
-guidance) → **Slice 2** (read-only operator projections / dashboard) → **Slice
-3** (install/upgrade/storage-failure drills + G5 closure packet). Production-
+guidance) → **Slice 2** (`feat/p5-readonly-dashboard`, active: read-only
+operator projections / local loopback dashboard with zero write authority) →
+**Slice 3** (install/upgrade/storage-failure drills + G5 closure packet). Production-
 like pilot remains separately owner-authorized.
 
 **Context & Problem Statement:** With P4 entry-gate items closed/dispositioned
