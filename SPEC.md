@@ -799,12 +799,17 @@ packet ahead of explicit human sign-off on `G4-20261220-01-AI-01`:
   `CVE-2026-146838` joining named HIGH exceptions for review by `2027-01-11`).
 - **OpenRouter fixture allowance** (`src/gateway.ts`, `decisions.md`):
   extended to `2027-01-08T00:00:00Z`.
-- **Human disposition:** Ishan Singh **approved** `G4-20261220-01-AI-01`
-  on 2026-12-27 for candidate `109ad41…`, confirming R-003/R-004/R-005
-  (Low) deferred to P5 / pre-pilot hardening and acknowledging the
-  2 reclassified unfixed HIGH `CVE-2026-146838` (`libc-bin`/`libc6`)
-  findings as named exceptions for review by 2027-01-11. Report approval
-  alone does not mark G4 CLOSED or advance into P5.
+- **Human disposition & conditional G4 closure (2026-12-27):** Ishan Singh
+  **approved** `G4-20261220-01-AI-01` (`6c7e953`, owner-relayed) for candidate
+  `109ad41…`, confirming R-003/R-004/R-005 (Low) deferred to P5 / pre-pilot
+  hardening and acknowledging the 2 reclassified unfixed HIGH `CVE-2026-146838`
+  (`libc-bin`/`libc6`) findings for review by `2027-01-11`. Owner subsequently
+  **approved G4 closure** subject to five binding conditions (`decisions.md`):
+  bundle-only `systemd --user` staging profile (Option C deferred); no
+  production extension (pilot needs separate authorization); LOW findings
+  R-003/R-004/R-005 tracked into P5/pre-pilot; `CVE-2026-146838` review date
+  `2027-01-11` preserved; and **finalized upon merge of
+  `chore/trivy-refresh-2026-12-27`**. P5 kickoff remains a separate action.
 
 ### P3 / G3 preparation — draft, awaiting activation
 

@@ -1,12 +1,13 @@
-# P4 — G4 evidence map (rebased to `master` `eeca8f2` + 2026-12-27 maintenance, awaiting human sign-off)
+# P4 — G4 evidence map (rebased to `master` `eeca8f2` + 2026-12-27 closure packet)
 
 Updated **2026-12-27** on `chore/trivy-refresh-2026-12-27` (from `master`
 `eeca8f2` after PR #58 merged). This map links every G4 exit criterion and P4
 ordered-work item ([ROADMAP.md](../../ROADMAP.md#L632-L656)) to exact evidence
-and remaining human decisions. It claims **no G4 closure**: G4 exit requires
-explicit human/Ishan disposition on
+and the 2026-12-27 approval conditions. Advisory report
 [2026-12-20-p4-g4-gate-109ad41.md](../reviews/2026-12-20-p4-g4-gate-109ad41.md)
-(and any production-like pilot requires separate owner authorization).
+was approved (`6c7e953`, owner-relayed). Owner approved **G4 closure**
+(bundle-only `systemd --user` staging profile) **effective upon merge of
+`chore/trivy-refresh-2026-12-27`**; no production authority is granted.
 
 ## Owner scope dispositions (2026-12-20)
 
@@ -37,10 +38,13 @@ explicit human/Ishan disposition on
 5. **Migrations & backup-restore** — synthetic paired up/down migration and `SQLITE_FULL` fault rollback evidenced in PR #54 (`tests/deploy.test.ts`); real target app migration/backup-restore adapter **deferred** (Option C, 2026-12-20).
 6. **Test targets then real staging** — staging VM verified live for default `v1` → unhealthy `v2` → `v1` restore (PR #55 `8b020e9`), `--double-fail`, and `--restart-fail` (`4dcb77d`), plus end-to-end `loom deploy` CLI against an active `systemd --user` unit (`109ad41`, R-002); production-like pilot requires separate owner authorization.
 
-## Remaining items before G4 closure
+## G4 closure conditions (owner-approved 2026-12-27, effective on merge)
 
-1. **Owner disposition (recorded 2026-12-27):** Ishan Singh **approved** AI advisory `G4-20261220-01-AI-01` ([2026-12-20-p4-g4-gate-109ad41.md](../reviews/2026-12-20-p4-g4-gate-109ad41.md)) for candidate `109ad41…`; R-001 (doc sync) and R-002 (live CLI rehearsal) are resolved, and R-003/R-004/R-005 (Low) are confirmed deferred to P5 / pre-pilot hardening. Report approval alone does not close G4 or advance to P5.
-2. **Separate owner decision for G4 closure / production-like pilot:** roadmap approval, PR #54–#57 merges, and staging passes do not close G4 or authorize production deployment.
+1. **Bundle-only scope:** `systemd --user` staging profile only; **Option C** (app-schema migrations) remains deferred.
+2. **No production extension:** a production-like pilot requires separate explicit owner authorization.
+3. **LOW findings tracked into P5 / pre-pilot:** CLI `promote`, unused `confirm --artifact-root`, missing safe diagnostics (**R-003**); symlink-before-restart runbook wording and `fixture:`/`synthetic: true` retirement (**R-004**); future multi-store `deriveCurrentDeployHash` scoping, terminal `verify`/`authorize` hygiene, and `defaultProbe` body drain (**R-005**).
+4. **CVE exception review date preserved:** `2027-01-11` for reclassified unfixed HIGH `CVE-2026-146838` (`libc-bin`/`libc6`).
+5. **Merge before finalizing:** `chore/trivy-refresh-2026-12-27` (Bun `1.5.0`, OpenRouter extension to `2027-01-08T00:00:00Z`, Trivy DB `a109e73f…`, and disposition `6c7e953`) merges to `master` before G4 closure is final.
 
 ## Recurring maintenance (not G4 design blockers)
 
