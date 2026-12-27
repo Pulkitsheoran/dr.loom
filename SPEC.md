@@ -799,8 +799,12 @@ packet ahead of explicit human sign-off on `G4-20261220-01-AI-01`:
   `CVE-2026-146838` joining named HIGH exceptions for review by `2027-01-11`).
 - **OpenRouter fixture allowance** (`src/gateway.ts`, `decisions.md`):
   extended to `2027-01-08T00:00:00Z`.
-- **Human disposition:** `G4-20261220-01-AI-01` remains `PENDING` (Ishan
-  sign-off required before marking G4 CLOSED or advancing into P5).
+- **Human disposition:** Ishan Singh **approved** `G4-20261220-01-AI-01`
+  on 2026-12-27 for candidate `109ad41…`, confirming R-003/R-004/R-005
+  (Low) deferred to P5 / pre-pilot hardening and acknowledging the
+  2 reclassified unfixed HIGH `CVE-2026-146838` (`libc-bin`/`libc6`)
+  findings as named exceptions for review by 2027-01-11. Report approval
+  alone does not mark G4 CLOSED or advance into P5.
 
 ### P3 / G3 preparation — draft, awaiting activation
 

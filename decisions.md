@@ -3825,8 +3825,13 @@ user-service staging adapter merged in PR #55 (`8b020e9`).
    basis remain intact), extending the OpenRouter fixture allowance to
    `2027-01-08T00:00:00Z`, and folding the `2026-12-27` Trivy DB refresh
    (`a109e73f…`, 229 findings, 0 fixable, +2 unfixed MEDIUM `CVE-2026-120664`,
-   2 unfixed MEDIUM→HIGH `CVE-2026-146838`) into the G4 closure packet. Human
-   sign-off on `G4-20261220-01-AI-01` remains `PENDING` (AI cannot self-sign).
+   2 unfixed MEDIUM→HIGH `CVE-2026-146838`) into the G4 closure packet. On
+   2026-12-27, Ishan Singh approved `G4-20261220-01-AI-01` for candidate
+   `109ad41…`, confirming R-003/R-004/R-005 (Low) deferred to P5 / pre-pilot
+   hardening and acknowledging the 2 reclassified unfixed HIGH
+   `CVE-2026-146838` (`libc-bin`/`libc6`) findings as named exceptions for
+   review by 2027-01-11. This approval does not by itself close G4, advance
+   to P5, or authorize a production-like pilot.
 3. **Option C (deferred):** G4 is scoped to **bundle-only** swaps for the first
    supported target profile; real app SQLite migration/backup-restore adapters
    remain deferred until a target profile ships app schema migrations.

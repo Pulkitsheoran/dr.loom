@@ -39,7 +39,7 @@ explicit human/Ishan disposition on
 
 ## Remaining items before G4 closure
 
-1. **Owner / reviewer disposition (human action):** review and disposition AI advisory draft `G4-20261220-01-AI-01` ([2026-12-20-p4-g4-gate-109ad41.md](../reviews/2026-12-20-p4-g4-gate-109ad41.md)); R-001 (doc sync) and R-002 (live CLI rehearsal) are resolved on `docs/p4-g4-review`. R-003/R-004/R-005 (Low) are proposed for deferral to P5 / pre-pilot hardening.
+1. **Owner disposition (recorded 2026-12-27):** Ishan Singh **approved** AI advisory `G4-20261220-01-AI-01` ([2026-12-20-p4-g4-gate-109ad41.md](../reviews/2026-12-20-p4-g4-gate-109ad41.md)) for candidate `109ad41…`; R-001 (doc sync) and R-002 (live CLI rehearsal) are resolved, and R-003/R-004/R-005 (Low) are confirmed deferred to P5 / pre-pilot hardening. Report approval alone does not close G4 or advance to P5.
 2. **Separate owner decision for G4 closure / production-like pilot:** roadmap approval, PR #54–#57 merges, and staging passes do not close G4 or authorize production deployment.
 
 ## Recurring maintenance (not G4 design blockers)
