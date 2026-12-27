@@ -3862,7 +3862,7 @@ with the recommended sequence: **Slice 1** (merged in PR #60, `644d4d6`:
 R-003/R-005 fixes + `docs/runbooks.md` incl. R-004 symlink-before-restart
 guidance) → **Slice 2** (merged in PR #61, `dcbd669`: read-only
 operator projections / local loopback dashboard with zero write authority) →
-**Slice 3** (`feat/p5-drills-g5-packet`, active: install/upgrade/storage-failure
+**Slice 3** (merged in PR #62, `399f7c6`: install/upgrade/storage-failure
 drills + G5 closure packet). Production-
 like pilot remains separately owner-authorized.
 
@@ -3893,3 +3893,35 @@ escalation.
 **Consequences & Tech Debt:** Zero staging/prod deployment or credential
 authority is granted by Slice 1. Slice 2 needs a separate activation packet
 once the real staging target is selected.
+
+## [ADR-036] - 2026-12-27 (P5 Slice 4 — Issue #63 remediation)
+
+**Title:** Redact `DashboardSnapshot` to safe allowlists and enforce loopback `Host` validation.
+
+**Status:** Accepted for local implementation on `fix/p5-issue-63-dashboard-docs` (awaiting human review).
+
+**Context & Problem Statement:** Review of PRs #58–#62 (`399f7c6`, tracked in
+issue #63) confirmed that `src/dashboard.ts` returned `outbox[].payload`
+(containing raw user `prompt` for `fixture:gateway-call`), `leases[].workspace`,
+and `domains` host paths verbatim in `/api/snapshot`, and omitted HTTP `Host`
+header validation — chaining into cross-origin DNS-rebinding exfiltration.
+
+**Options Evaluated:**
+1. Return full store records from `/api/snapshot` and rely on loopback bind +
+   CSP alone. Rejected: CSP does not block same-origin DNS-rebinding reads, and
+   raw payload/path exposure violates `SPEC.md:934`.
+2. Project `outbox`, `leases`, and `domains` to explicit non-sensitive
+   allowlists (omitting raw `payload` and absolute host paths; adding a hashed
+   `workspaceRef`), enforce strict loopback `Host` header validation (`403`),
+   and add additive `totals`/`truncated` metadata and legacy/killed run union.
+
+**Decision & Rationale:** Choose option 2 as the smallest complete fix closing
+R-001, R-002, R-003, R-005, and R-009 without schema migrations or modifying
+`src/store.ts` / `src/runs.ts` contracts.
+
+**Consequences & Tech Debt:** Breaking change to the TypeScript shape of
+`DashboardSnapshot["selectedRun"]["outbox"]`, `["leases"]`, and `["domains"]`
+(no external callers exist in-repo; exported types updated in `src/index.ts`).
+No measured performance delta yet; full 100k-audit benchmark (R-006) and HTML
+projection expansion (R-004) remain separate follow-up work. Owner:
+implementing developer; review/merge remains with Ishan Singh.
