@@ -106,7 +106,7 @@ to the new staged release **before** running `systemctl --user restart <unit>`.
 
 | Item | Cadence / next date | Action |
 | --- | --- | --- |
-| Trivy `0.77.0` DB & rootfs `0cdf75fb…` rescan | Daily / before `NextUpdate` (`2026-12-28T01:17:07Z` for DB `a109e73f…`) | Download DB + rescan into a fresh `/mnt/loom-data/loom-lab/wp1scan<N>` dir under `env -i`; diff severities/fixable count vs prior scan; update `SPEC.md`, `decisions.md`, `research/pi/63-…`, and `research/pi/66-…`. |
+| Trivy `0.77.0` DB & rootfs `0cdf75fb…` rescan | Daily / before `NextUpdate` (`2026-12-29T13:15:19Z` for DB `07d60aea…`) | Download DB + rescan into a fresh `/mnt/loom-data/loom-lab/wp1scan<N>` dir under `env -i`; diff severities/fixable count vs prior scan; update `SPEC.md`, `decisions.md`, and `research/pi/67-p5-g5-evidence-map.md`. |
 | Named HIGH CVE exception review | **`2027-01-11`** | Re-evaluate unfixed HIGH exceptions including reclassified `CVE-2026-146838` (`libc-bin`/`libc6` `2.36-9+deb12u15`). |
 | OpenRouter fixture allowance | **`2027-01-08T00:00:00Z`** | Owner decision to extend or retire `GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT` (`src/gateway.ts`, `decisions.md`). |
 | Rootfs / Bun alignment | On next rootfs rebuild | Rebuild pinned rootfs `0cdf75fb…` with updated Debian/Bun pins, re-run full lab qualification + Trivy baseline, and only then bump `runner-access-worker.ts` / `runner-domain.ts`. |
@@ -118,7 +118,24 @@ to the new staged release **before** running `systemctl --user restart <unit>`.
 - **R-005 (remaining):** add optional `targetStore` filtering to `deriveCurrentDeployHash` if an environment ever hosts multiple target stores.
 - **Option C:** app SQLite migration / backup-restore target adapter remains deferred until a target ships app schema migrations alongside bundles.
 
-## 7. Audit retention, secret handling, and troubleshooting
+## 7. Read-only dashboard, retention, and troubleshooting
+
+### Local operator dashboard (`loom dashboard`)
+
+```bash
+loom dashboard --db <db> [--host 127.0.0.1] [--port 0] [--json]
+```
+
+- Opens SQLite **read-only** per request (zero write authority; never creates
+  a missing DB). Serves `/` (HTML), `/api/snapshot` (JSON), and `/healthz` for
+  `GET`/`HEAD` only (`405` with `Allow: GET, HEAD` otherwise).
+- Binds and accepts `Host` headers **only** for `127.0.0.1`, `::1`, or `[::1]`
+  (DNS-rebinding protection). **`localhost` is intentionally rejected with
+  `403 Forbidden host`.**
+- Raw `outbox[].payload`, `leases[].workspace`, and `domains` host paths are
+  redacted in `/api/snapshot` (ADR-036). Malformed `kills` `run:*` rows
+  containing whitespace remain visible in the Runs list so engaged kill latches
+  are never hidden; selecting them returns `400 Invalid run ID`.
 
 ### Retention, archival, and deletion policy
 
@@ -154,6 +171,8 @@ to the new staged release **before** running `systemctl --user restart <unit>`.
 
 | Symptom | Cause | Action |
 | --- | --- | --- |
+| `loom dashboard` returns `403 Forbidden host` | Non-loopback, missing, duplicate, or `localhost` `Host` header | Connect via `http://127.0.0.1:<port>` or `http://[::1]:<port>` directly. |
+| `loom dashboard` returns `500 Read-only query failed` | Unexpected SQLite query error on an open store | Check `loom audit --db <db> --json`, SQLite schema version (`v14`), and host disk health. |
 | `loom dashboard` returns `503` without path | Missing, unreadable, or corrupt DB | Check file permissions/disk space; never expect read-only commands to create a store. Restore from backup if corrupt. |
 | Mutating write throws on read-only FS / disk full | Storage pressure or `0o444` DB | Admission fails closed safely; free space / fix ownership and inspect `loom audit` before resuming. |
 | Write rejected after operator disconnect | Workspace lease expired (`ttlMs`) | Acquire a fresh higher-epoch lease and confirm `loom kill status` + pending actions before continuing. |
