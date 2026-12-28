@@ -1160,6 +1160,28 @@ Merged in PR #64 (`06cf4b3`); issue #63 closed.
   **229 findings, 0 fixable** (`CRITICAL 1, HIGH 11, MEDIUM 110, LOW 97,
   UNKNOWN 10`; **0 added / 0 removed / 0 reclassified** vs `wp1scan6`
   `a109e73f…`).
+- **R-002 / R-004 / R-006 remediation (2026-12-28, `docs/p5-g5-review`):**
+  - Expanded `renderDashboardHtml` (`src/dashboard.ts`) with redacted tables
+    (`Leases`, `Threads`, `Pending approvals`, `Interrupted actions`,
+    `Unresolved outbox`, `Domains` with truncation suffixes), preserved `&run=`
+    on `Previous`/`Next` pager links, added `scope="col"` on headers and a skip
+    link (`#main`).
+  - Added `tests/evals/p5-load-bench.ts` (100,000 valid audit rows, Bun `1.5.0`,
+    AMD Ryzen 9 5900HS / 16 threads, 20 samples): **`snapshotP50Ms: 331.76`**,
+    **`snapshotP95Ms: 793.03` <= `1000`**, `snapshotMaxMs: 925.22`,
+    `htmlP95Ms: 0.2`.
+  - Added read-only parent directory (WAL fail-closed, root caveat noted),
+    gateway outage (`503` + timeout), and install/update/uninstall lifecycle
+    drills in `tests/p5-drills.test.ts` (plus `interrupted` + outbox-attempt +
+    unclosed-IPv6 tests in `tests/dashboard.test.ts`).
+  - Full gate (Bun `1.5.0`): `bun run fmt && bun run lint` (80 files),
+    `bun run check`, `bun test --coverage` (**355 pass / 0 fail / 4042
+    expect()**, **`97.13%` funcs / `93.93%` lines**; `src/dashboard.ts`
+    **`100.00%` / `98.55%`**), `bun run drill`, `p4-deploy-golden.ts`, ungated
+    `p4-staging-deploy.ts` (`skipped: true`), and `git diff --check` — all
+    exit 0. Remaining human items before G5 closure: timed 5-min fresh-operator
+    orientation drill, Ishan's human disposition on `G5-20261228-01-AI-01`, and
+    owner G5 closure approval.
 
 ### P3 / G3 preparation — draft, awaiting activation
 
