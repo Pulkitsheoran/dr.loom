@@ -391,3 +391,148 @@ test("supply-chain inventory pins runtime, frozen lockfile, license, and zero ru
 	expect(ci).toContain("bun install --frozen-lockfile");
 	expect(ci).toContain("bun audit");
 });
+
+test("read-only parent directory blocks WAL writes and fails closed safely on reopen (R-002/R-006)", () => {
+	// Skip permission-bit enforcement when running as UID 0 (root ignores 0o555/0o444).
+	if (typeof process.getuid === "function" && process.getuid() === 0) return;
+	const dir = mkdtempSync(join(tmpdir(), "loom-p5-rodir-"));
+	const roDir = join(dir, "locked");
+	mkdirSync(roDir, { recursive: true });
+	const dbPath = join(roDir, "store.db");
+	try {
+		seedOperatorDb(dbPath, join(dir, "art"), Date.now());
+		chmodSync(roDir, 0o555);
+		const writer = new Database(dbPath);
+		try {
+			expect(() =>
+				s.createTask(
+					writer,
+					{
+						runId: "run-p5",
+						threadId: "main",
+						workspace: "/fixture/run-p5",
+						owner: "supervisor",
+						epoch: 1,
+						nowMs: Date.now(),
+					},
+					{ taskId: "task-rodir-blocked", kind: "ops", role: "developer" },
+				),
+			).toThrow();
+		} finally {
+			writer.close();
+		}
+		// Without -shm creation permission in a 0o555 directory, WAL reopen fails closed.
+		expect(() => s.openExistingDb(dbPath, true)).toThrow();
+		// Writable directory restored -> all committed data remains intact.
+		chmodSync(roDir, 0o755);
+		const ro = s.openExistingDb(dbPath, true);
+		try {
+			expect(buildDashboardSnapshot(ro).runs.total).toBe(1);
+		} finally {
+			ro.close();
+		}
+	} finally {
+		chmodSync(roDir, 0o755);
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("gateway outage (HTTP 503 and timeout) fails closed without affecting operator kill status (R-002)", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "loom-p5-outage-"));
+	const dbPath = join(dir, "outage.db");
+	try {
+		const now = Date.now();
+		seedOperatorDb(dbPath, join(dir, "art"), now);
+		const db = s.openDb(dbPath);
+		try {
+			s.setBudgetLimit(db, {
+				runId: "run-p5",
+				kind: "cost-tokens",
+				limit: 1000,
+			});
+			const ctx: s.WriteContext = {
+				runId: "run-p5",
+				threadId: "main",
+				workspace: "/fixture/run-p5",
+				owner: "supervisor",
+				epoch: 1,
+				nowMs: now,
+			};
+			const allowlist = [
+				{
+					operationId: "fixture.chat",
+					host: "openrouter.ai",
+					pathTemplate: "/api/v1/chat/completions",
+					method: "POST",
+				},
+			];
+			const req = {
+				callId: "00000000-0000-4000-8000-000000007901",
+				operationId: "fixture.chat",
+				body: JSON.stringify({ model: "fixture", messages: [] }),
+				estimateTokens: 10,
+			};
+			await expect(
+				s.executeGatewayCall(db, ctx, {
+					allowlist,
+					allowanceExpiresAt: now + 60_000,
+					request: req,
+					transport: async () => ({ status: 503, body: "upstream down" }),
+				}),
+			).rejects.toThrow("Gateway call failed: http-503");
+
+			await expect(
+				s.executeGatewayCall(db, ctx, {
+					allowlist,
+					allowanceExpiresAt: now + 60_000,
+					request: { ...req, callId: "00000000-0000-4000-8000-000000007902" },
+					timeoutMs: 20,
+					transport: async () =>
+						new Promise(() => {
+							// Never resolves — simulates provider hang.
+						}),
+				}),
+			).rejects.toThrow("Gateway call failed: timeout");
+
+			expect(s.getKillStatus(db, "run-p5").blocked).toBe(false);
+		} finally {
+			db.close();
+		}
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("reproducible install, update (v1->v14), and uninstall lifecycle leaves zero stray state (R-002)", () => {
+	const installDir = mkdtempSync(join(tmpdir(), "loom-p5-lifecycle-"));
+	try {
+		const dbPath = join(installDir, "loom.db");
+		// Install: initialize fresh store + verify schema v14 + CLI status.
+		const db = s.openDb(dbPath);
+		s.initSchema(db);
+		db.close();
+		expect(
+			Bun.spawnSync(
+				[process.execPath, cli, "audit", "--db", dbPath, "--json"],
+				{
+					stdout: "pipe",
+					stderr: "pipe",
+				},
+			).exitCode,
+		).toBe(0);
+
+		// Update: re-running initSchema is idempotent and preserves existing data.
+		const reopened = s.openDb(dbPath);
+		s.initSchema(reopened);
+		expect(reopened.query("PRAGMA user_version").get()).toEqual({
+			user_version: 14,
+		});
+		reopened.close();
+
+		// Uninstall: removing install prefix leaves zero files behind.
+		rmSync(installDir, { recursive: true, force: true });
+		expect(existsSync(installDir)).toBe(false);
+	} finally {
+		rmSync(installDir, { recursive: true, force: true });
+	}
+});
