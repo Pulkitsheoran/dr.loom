@@ -3863,7 +3863,11 @@ R-003/R-005 fixes + `docs/runbooks.md` incl. R-004 symlink-before-restart
 guidance) → **Slice 2** (merged in PR #61, `dcbd669`: read-only
 operator projections / local loopback dashboard with zero write authority) →
 **Slice 3** (merged in PR #62, `399f7c6`: install/upgrade/storage-failure
-drills + G5 closure packet). Production-
+drills + G5 closure packet) → **Slice 4** (merged in PR #64, `06cf4b3`:
+issue #63 dashboard/docs remediation; ADR-036). `ishan-reviewer` G5 advisory
+report `G5-20261228-01-AI-01` persisted at
+`research/reviews/2026-12-28-p5-g5-gate-06cf4b3.md` (`CHANGES REQUESTED`,
+disposition `PENDING`). Production-
 like pilot remains separately owner-authorized.
 
 **Context & Problem Statement:** With P4 entry-gate items closed/dispositioned
@@ -3898,7 +3902,7 @@ once the real staging target is selected.
 
 **Title:** Redact `DashboardSnapshot` to safe allowlists and enforce loopback `Host` validation.
 
-**Status:** Accepted — implemented in PR #64 (awaiting Ishan Singh review and merge).
+**Status:** Accepted — merged in PR #64 (`06cf4b3`; issue #63 closed).
 
 **Context & Problem Statement:** Review of PRs #58–#62 (`399f7c6`, tracked in
 issue #63) confirmed that `src/dashboard.ts` returned `outbox[].payload`
