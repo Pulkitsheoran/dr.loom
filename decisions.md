@@ -3940,6 +3940,20 @@ R-001, R-002, R-003, R-005, and R-009 without schema migrations or modifying
    claimed). PR #65 merged at `3f0c4ad`; follow-up `8659960` brings `1A` and
    walkthrough provenance onto `master`. Formal **G5 closure** and **P6 pilot
    authorization** remain separate explicit owner actions.
+4. **G5 closure approval — 2026-12-29 (owner-approved, effective upon merge of
+   `docs/p5-g5-disposition`):** owner approved closing **G5 (private beta
+   ceiling)** under four binding conditions:
+   - **Beta install profile:** Git-checkout with `bun install --frozen-lockfile`
+     (`1A`) only; standalone binary/tarball packaging (`1B`) deferred to pre-GA.
+   - **No production / P6 extension:** **Option C** app SQLite migrations
+     remain deferred; **P6** production-like pilot requires separate explicit
+     owner authorization.
+   - **Orientation follow-through:** unassisted blind runbook-only operator
+     observation continues as part of P6.
+   - **Maintenance dates preserved:** Trivy DB `07d60aea…`
+     (`2026-12-29T13:15:19Z`), OpenRouter fixture allowance
+     (`2027-01-08T00:00:00Z`), and `CVE-2026-146838` exception review
+     (`2027-01-11`).
 
 **Consequences & Tech Debt:** Breaking change to the TypeScript shape of
 `DashboardSnapshot["selectedRun"]["outbox"]`, `["leases"]`, and `["domains"]`

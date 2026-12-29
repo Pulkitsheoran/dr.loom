@@ -6,7 +6,8 @@ merged; issue #63 closed). Advisory review
 [2026-12-28-p5-g5-gate-06cf4b3.md](../reviews/2026-12-28-p5-g5-gate-06cf4b3.md)
 (`G5-20261228-01-AI-01`) returned **`CHANGES REQUESTED`**.
 
-> **Status:** **READY FOR OWNER G5 CLOSURE APPROVAL (not yet closed).** **R-001**
+> **Status:** **G5 CLOSED — private beta ceiling (owner-approved 2026-12-29,
+> effective upon merge of `docs/p5-g5-disposition`).** **R-001**
 > (fresh `gitleaks` + Trivy `wp1scan7`), **R-003 / R-005 / R-007** docs,
 > **R-004** (expanded redacted HTML tables + pager `&run=` + `scope="col"` +
 > skip link), **R-006** (coverage `97.13% / 93.93%`, `root` caveat), automated
@@ -14,11 +15,11 @@ merged; issue #63 closed). Advisory review
 > drill (`1A`, Bun `1.5.0`, `dcbd669` → `63253a8`)**, and **Ishan Singh's
 > `2.5 s` scripted CLI walkthrough** (owner-relayed; unassisted runbook-only
 > observation stays in P6) are evidenced below. PR #65 merged at `3f0c4ad`.
-> Standalone binary/tarball packaging (`1B`) is deferred to pre-GA (owner
-> decision `2026-12-29`). **Ishan Singh's approval** of `G5-20261228-01-AI-01`
-> is recorded (owner-relayed, `2026-12-29`). Only explicit **owner G5 closure
-> approval** remains (real host `ENOSPC` note stays documented from the prior
-> 2 GiB ext4 + 64 MiB tmpfs lab proof). No production-like
+> Standalone binary/tarball packaging (`1B`) is deferred to pre-GA. **Ishan
+> Singh's approval** of `G5-20261228-01-AI-01` (owner-relayed, `2026-12-29`)
+> and explicit **owner G5 closure approval** (`2026-12-29`) are recorded (real
+> host `ENOSPC` note stays documented from the prior 2 GiB ext4 + 64 MiB tmpfs
+> lab proof). No production-like
 > pilot authority is implied; P6 remains separately owner-authorized.
 
 ## G5 exit criteria → evidence
@@ -33,7 +34,7 @@ merged; issue #63 closed). Advisory review
 | Retention, archival, secret handling, deletion/export policy & security scans | `docs/runbooks.md` §7 (trigger-enforced append-only tables, `transitions` app-enforced caveat, `fixture:gateway-call` prompt persistence vs redacted dashboard). Fresh scans (2026-12-28): `gitleaks 8.30.1` `dir` (`7.77 MB`) + `git` clean; `bun audit` clean (14 packages); Trivy `0.77.0` DB `07d60aea…` (`scan7.json` `c816de0a…`, `NextUpdate 2026-12-29T13:15:19Z`) **229 findings, 0 fixable** (0 delta vs `wp1scan6`). | **Evidenced (R-001 closed)** |
 | Drift/calibration & price/policy provenance | `docs/runbooks.md` §5 recurring maintenance table + `tests/evals/p3-baseline.ts` (`bun run baseline`); OpenRouter fixture allowance bounded (`2027-01-08T00:00:00Z`). | **Documented** |
 | Load measurement & timed operator orientation (`R-002` / Issue #63 `R-006`) | `tests/evals/p5-load-bench.ts` (100k valid audit rows, Bun `1.5.0`, Ryzen 9 5900HS / 16 threads, 20 samples): **`p50 331.76 ms`**, **`p95 793.03 ms` <= `1000 ms`**, `max 925.22 ms`, HTML `p95 0.2 ms`. Orientation timing (`2026-12-29`, `88f035f`): owner relayed that **Ishan Singh** ran the provided step-by-step CLI walkthrough in **`2.5 s`** (`<= 05:00`; *scripted commands supplied — unassisted blind runbook-only test stays noted for P6*). | **Benchmark evidenced; Ishan-run scripted CLI (`2.5 s`)** |
-| Independent review & owner G5 closure approval | `ishan-reviewer` advisory report `G5-20261228-01-AI-01` **APPROVED** by Ishan Singh (owner-relayed `2026-12-29`; no direct signature claimed). **Open:** explicit owner G5 closure approval. | **Review approved; owner G5 closure pending** |
+| Independent review & owner G5 closure approval | `ishan-reviewer` advisory report `G5-20261228-01-AI-01` **APPROVED** by Ishan Singh (owner-relayed `2026-12-29`; no direct signature claimed). **Owner G5 closure approval** recorded `2026-12-29` (effective upon merge of `docs/p5-g5-disposition`). | **G5 CLOSED (effective on merge)** |
 
 ## Support matrix (private-beta ceiling)
 

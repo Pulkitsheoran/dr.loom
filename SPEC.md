@@ -1204,8 +1204,11 @@ Merged in PR #64 (`06cf4b3`); issue #63 closed.
   in P6). PR #65 merged at `3f0c4ad`. Owner relayed *"Approved by Ishan"* on
   `2026-12-29` for `G5-20261228-01-AI-01` (recorded in
   [2026-12-28-p5-g5-gate-06cf4b3.md](research/reviews/2026-12-28-p5-g5-gate-06cf4b3.md),
-  no direct signature claimed). Remaining item before G5 closure: explicit
-  owner G5 closure approval (P6 pilot remains separately owner-authorized).
+  no direct signature claimed). **G5 CLOSED (private beta ceiling) 2026-12-29**
+  by owner approval, effective upon merge of `docs/p5-g5-disposition`, under
+  all four conditions recorded in `decisions.md` (`1B` packaging deferred to
+  pre-GA; Option C deferred; unassisted runbook observation in P6; P6 pilot
+  separately owner-authorized; maintenance dates preserved).
 
 ### P3 / G3 preparation — draft, awaiting activation
 
