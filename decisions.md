@@ -3982,3 +3982,36 @@ Trivy `0.77.0` DB refreshed to `bfbb0142…` (`wp1scan8`, `NextUpdate
 2026-12-30T07:14:17Z`, `scan8.json` `ecfa0beb…`: 231 findings, 0 fixable;
 `+2` unfixed `UNKNOWN` in `perl-base`, `2` `MEDIUM→LOW` in `libssl3`/`openssl`);
 `gitleaks 8.30.1` (`451 commits`) and `bun audit` (14 packages) clean.
+
+## [ADR-038] - 2026-12-29 (P6 private pilot activation)
+
+**Title:** Activate P6 private pilot on non-sensitive staging targets (`2026-12-30` start).
+
+**Status:** Accepted — owner-approved `2026-12-29` (`1A, 2A, 3A, 4A, 5=2026-12-30`).
+
+**Context & Problem Statement:** With G5 CLOSED (`ADR-037`, PR #66 `31ab8b6`),
+[ROADMAP.md §P6](ROADMAP.md) requires separate explicit owner authorization
+before beginning the ≥4-week / ≥30-attempt private pilot, plus resolution of
+the OpenRouter fixture allowance expiring `2027-01-08T00:00:00Z` mid-pilot.
+
+**Options Evaluated:**
+1. Hold P6 until `1B` standalone packaging and Option C app SQLite migrations
+   are built. Rejected: delays the 4-week operational clock without serving the
+   non-sensitive staging pilot workloads.
+2. Start P6 lean on `2026-12-30` (`4-week min >= 2027-01-27`) using (1A) Loom
+   itself + 1 small greenfield TS/Bun utility repo + `systemd --user` staging
+   deploy target; (2A) OpenRouter free-tier fixture allowance extended through
+   `2027-02-05T00:00:00Z` with hard `cost-tokens` cap; (3A) blind non-author
+   runbook drill scheduled in week 1; (4A) `G4 R-003` cleanup + rootfs
+   `1.4.4`→`1.5.0` rebuild folded into RC prep, keeping `1B` and Option C
+   deferred past 1.0.
+
+**Decision & Rationale:** Owner approved option 2 (`1A / 2A / 3A / 4A /
+5=2026-12-30`). Keeps zero cash spend, preserves continuity with P3–P5
+baselines, and enforces non-sensitive staging isolation.
+
+**Consequences & Tech Debt:** Grants **zero production traffic, PII, secret, or
+paid-billing authority**. `GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT` extended from
+`2027-01-08T00:00:00Z` to `2027-02-05T00:00:00Z` (`src/gateway.ts`). Any safety
+regression pauses pilot admission via `loom kill engage`. Owner: project
+owner / Ishan Singh (blind drill + RC/G6 sign-off).

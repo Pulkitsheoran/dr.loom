@@ -1,8 +1,9 @@
 # P6 — Private Pilot, Release Candidate & GA Activation Packet (DRAFT)
 
-- **Status:** `DRAFT — AWAITING OWNER AUTHORIZATION` (does **not** start P6,
-  does **not** authorize live provider spend, and does **not** authorize
-  production deployments).
+- **Status:** `APPROVED & PROMOTED (2026-12-29)` — owner approved
+  `1A / 2A / 3A / 4A / 5=2026-12-30`; active contract promoted to `SPEC.md`
+  and `ADR-038` (`decisions.md`). Does **not** authorize production traffic,
+  PII, secrets, or paid billing.
 - **Baseline:** `master` at `31ab8b6` (G5 CLOSED, private beta ceiling,
   `ADR-037`) + maintenance branch `chore/trivy-refresh-2026-12-29` (`7ffcec8`:
   Trivy `wp1scan8` DB `bfbb0142…`, `gitleaks 8.30.1` clean across 452 commits,
