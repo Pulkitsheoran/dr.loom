@@ -62,9 +62,9 @@ export interface GatewayCallResult {
 	usageTokens: number;
 }
 
-/** Recorded ADR-033 allowance expiry (decisions.md; extended 2026-12-27). */
+/** Recorded ADR-033/ADR-038 allowance expiry (extended 2026-12-29 for P6 pilot). */
 export const GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT = Date.parse(
-	"2027-01-08T00:00:00Z",
+	"2027-02-05T00:00:00Z",
 );
 
 /** Recorded ADR-033 allowance model (amended 2026-12-16; predecessor retired). */

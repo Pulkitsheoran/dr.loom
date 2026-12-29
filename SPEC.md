@@ -1209,7 +1209,75 @@ Merged in PR #64 (`06cf4b3`); issue #63 closed.
   all four binding conditions in `ADR-037` (`decisions.md`): (1) `1A`
   Git-checkout install only with `1B` packaging deferred to pre-GA; (2) Option
   C deferred and P6 pilot separately owner-authorized; (3) unassisted blind
-  runbook-only observation in P6; (4) maintenance dates preserved.
+  runbook-only observation in P6; (4) maintenance dates preserved. Merged in
+  PR #66 (`31ab8b6`).
+
+**Post-G5 maintenance refresh (2026-12-29, `chore/trivy-refresh-2026-12-29`):**
+- **Trivy `0.77.0` `wp1scan8`** on staging VM (`/` `6.3G` free, 42%;
+  `/mnt/loom-data` `33G` free, 30%): DB
+  `bfbb014299f0c037fdfed38ece1fab45c91baa26d11d3bd33e60cfe230a710fc`
+  (`UpdatedAt 2026-12-29T07:14:17Z`, `NextUpdate 2026-12-30T07:14:17Z`);
+  `scan8.json` SHA-256
+  `ecfa0bebc5bc76030cb597fb9ff2191b057369b3d01a0095f15338d56095ccfa`:
+  **231 findings, 0 fixable** (`CRITICAL 1, HIGH 11, MEDIUM 108, LOW 99,
+  UNKNOWN 12`). Diff vs `wp1scan7` (`07d60aea…`): `+2` new unfixed `UNKNOWN`
+  (`CVE-2026-147836`, `CVE-2026-147837` in `perl-base` `5.36.0-7+deb12u4`),
+  `0` removed, `2` reclassified `MEDIUM → LOW` (`CVE-2026-120664` in
+  `libssl3`/`openssl` `3.0.22-1~deb12u2`).
+- **`gitleaks 8.30.1`** (SHA-256 verified): `dir` (`7.80 MB`) and `git`
+  (`451 commits`, `4.48 MB`) — exit 0, 0 leaks.
+- **`bun audit`** (Bun `1.5.0`): exit 0, 0 vulnerabilities (14 packages).
+
+### P6 — Private pilot, release candidate and GA (active — non-sensitive staging only)
+
+Activated **2026-12-29** (`ADR-038`; owner approved `1A / 2A / 3A / 4A / 5=2026-12-30`).
+Full rationale and options live in
+[68-p6-activation-draft.md](research/pi/68-p6-activation-draft.md).
+
+1. **Objective and scope.** Run **≥4 active weeks** (`2026-12-30` →
+   `>= 2027-01-27`) and record **≥30 supervised workflow attempts** (incl.
+   failures and handoffs) across 3 non-sensitive staging workloads: (1) Loom
+   itself (existing change), (2) one small greenfield TS/Bun utility repo, and
+   (3) the `systemd --user` staging deploy target. Complete an independent
+   **non-author blind runbook drill** (`1A` install, status/resume, restore).
+   Zero production traffic, customer data, PII, or secrets permitted.
+2. **Environment and upstream.** Control plane & CI: Bun `1.5.0`, SQLite
+   schema `v14`, MIT, zero runtime deps, Git-checkout install (`1A`). Rootfs
+   `0cdf75fb…`: Bun `1.4.4` (rebuild/alignment folded into RC prep).
+   OpenRouter free-tier fixture allowance extended to **`2027-02-05T00:00:00Z`**
+   (`src/gateway.ts`, hard `cost-tokens` cap). Latest Trivy `wp1scan8` DB
+   `bfbb0142…` (`NextUpdate 2026-12-30T07:14:17Z`, 231 findings, 0 fixable);
+   `CVE-2026-146838` review **`2027-01-11`**.
+3. **Architecture and file manifest.**
+   - `src/gateway.ts` — extend `GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT` to
+     `2027-02-05T00:00:00Z`.
+   - `docs/runbooks.md` — sync §5 OpenRouter expiry.
+   - `research/pilot/pilot-attempts.md` *(new)* — sanitized append-only log of
+     all ≥30 attempts.
+   - `research/pilot/operator-drill.md` *(new)* — blind non-author runbook
+     drill record (`PENDING`).
+   - `research/pilot/p6-g6-evidence-map.md` *(new)* — G6 exit map (`PENDING`).
+   - Pre-GA backlog folded into RC prep (`4A`): G4 R-003 cleanup (`--reason
+     promote`, unused `confirm --artifact-root`) and rootfs `1.4.4`→`1.5.0`
+     rebuild. `1B` standalone packaging and Option C stay deferred past 1.0.
+4. **Test, attempt, and G6 exit matrix.** ≥4 active weeks; ≥30 attempts with
+   full denominator & exclusions vs P3 baselines (`bun run baseline`); 100%
+   deterministic safety gate pass; ≥1 blind non-author runbook drill; frozen RC
+   with full CI/security/deploy evidence; product-owner + operator sign-off.
+5. **Security and observability.** Non-sensitive staging repos only; pin exact
+   SHA, Bun, model ID, policy hash, and budget cap per attempt; any safety
+   regression / lost attribution / failed recovery immediately triggers
+   `loom kill engage` and requires regression test + fresh verification; zero
+   raw prompts/IPs/credentials in committed pilot logs (`gitleaks` clean).
+6. **Blast radius and rollback.** Isolated staging workspaces and per-repo
+   SQLite stores; zero production authority. Abort via kill latch, preserve
+   store/hashes, restore staging bundle via `loom deploy`.
+7. **Definition of done (G6 exit / 1.0).** Pilot log (≥4 weeks, ≥30 attempts),
+   blind non-author drill, root-cause regression fixes merged, fresh RC gate on
+   Bun `1.5.0` (`fmt`/`lint`, `check`, `test --coverage`, `drill`,
+   `p4-deploy-golden.ts`, live staging deploy, `bun audit`, `gitleaks`
+   `dir`+`git`, fresh Trivy), release notes/support matrix, independent
+   boundary review, and owner + operator sign-off.
 
 ### P3 / G3 preparation — draft, awaiting activation
 
