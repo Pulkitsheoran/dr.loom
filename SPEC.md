@@ -1179,9 +1179,17 @@ Merged in PR #64 (`06cf4b3`); issue #63 closed.
     expect()**, **`97.13%` funcs / `93.93%` lines**; `src/dashboard.ts`
     **`100.00%` / `98.55%`**), `bun run drill`, `p4-deploy-golden.ts`, ungated
     `p4-staging-deploy.ts` (`skipped: true`), and `git diff --check` — all
-    exit 0. Remaining human items before G5 closure: timed 5-min fresh-operator
-    orientation drill, Ishan's human disposition on `G5-20261228-01-AI-01`, and
-    owner G5 closure approval.
+    exit 0. Remaining human items before G5 closure: Ishan's human
+    disposition on `G5-20261228-01-AI-01` and owner G5 closure approval.
+- **Scripted CLI orientation drill (2026-12-29, owner-executed on `88f035f`):**
+  executed against throwaway `/tmp/loom-orient/drill.db` (`loom status`,
+  `loom kill status`, `loom audit`); located `plan`/`committed`/`step-2`,
+  `run-orient` clear vs `run:run-orient-held` `blocked: true` (`drill hold`),
+  lease `supervisor-a` epoch `1`, pending high-risk action `…9001`, allowed
+  action `…9002` / unresolved outbox `…9102`, and `0` unresolved domains in
+  **`2.5 s`** (`<= 05:00` target). *Provenance limit:* owner-executed
+  scripted CLI walk-through (not a blind non-author operator drill; non-author
+  drill remains a P6 pilot check).
 
 ### P3 / G3 preparation — draft, awaiting activation
 
