@@ -3934,6 +3934,12 @@ R-001, R-002, R-003, R-005, and R-009 without schema migrations or modifying
    (Principal Developer)** using the supplied step-by-step commands (not an
    unassisted blind runbook-only test; unassisted operator observation remains
    part of P6).
+3. **Human disposition (`G5-20261228-01-AI-01`):** owner relayed
+   *"Approved by Ishan"* on `2026-12-29` (recorded in
+   `research/reviews/2026-12-28-p5-g5-gate-06cf4b3.md`, no direct signature
+   claimed). PR #65 merged at `3f0c4ad`; follow-up `8659960` brings `1A` and
+   walkthrough provenance onto `master`. Formal **G5 closure** and **P6 pilot
+   authorization** remain separate explicit owner actions.
 
 **Consequences & Tech Debt:** Breaking change to the TypeScript shape of
 `DashboardSnapshot["selectedRun"]["outbox"]`, `["leases"]`, and `["domains"]`
