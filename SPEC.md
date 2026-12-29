@@ -1319,6 +1319,23 @@ Full rationale and options live in
    `gitleaks` (`dir` + `git`), `git diff --check`, >=5 atomic Conventional
    Commits.
 
+**P6 RC-prep Slice 1 implementation record (2026-12-29, `feat/p6-rc-prep-r003`):**
+added `createSystemdInspectAdapter` (`src/deploy-systemd.ts`, exported in
+`src/index.ts`) keeping `artifactRoot` required on `createSystemdDeployAdapter`,
+enabled `--reason promote` on `loom deploy propose` and removed unused
+`--artifact-root` from `loom deploy confirm` (`src/cli.ts`), updated
+`tests/deploy-cli.test.ts` (red-before-green) and `docs/runbooks.md`.
+Verified on Bun `1.5.0`:
+- `bun run fmt && bun run lint` (80 files, Biome), `bun run check`,
+  `git diff --check` — exit 0.
+- `bun test --coverage` — exit 0, **356 pass / 0 fail / 4048 expect()**
+  across 26 files (**`97.13%` funcs / `93.91%` lines**; `src/deploy-systemd.ts`
+  `100.00% / 97.95%`; `-0.02 pp` rounding note from extracting
+  `createSystemdInspectAdapter`).
+- `bun run drill`, `p4-deploy-golden.ts`, ungated `p4-staging-deploy.ts`
+  (`skipped: true`), and `gitleaks 8.30.1` (`dir` `7.83 MB` + `git` `463
+  commits`, `4.53 MB`) — exit 0, 0 leaks.
+
 ### P3 / G3 preparation — draft, awaiting activation
 
 1. **Objective and scope.** PR #8 merged at

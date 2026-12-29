@@ -68,14 +68,14 @@ All five R-19 gates require an existing DB, a live workspace lease matching
 grant. Gate 3 (`authorize`) requires a `human:` actor (distinct from proposer
 on `prod`).
 
-1. **Propose:** `loom deploy propose --db <db> <ctx> --action <uuid> --env staging --artifact-dir <dir> --target-store <store> --reason deploy --why "<why>" --actor <actor> --json`
+1. **Propose:** `loom deploy propose --db <db> <ctx> --action <uuid> --env staging|prod --artifact-dir <dir> --target-store <store> --reason deploy|promote|rollback [--linked-action <uuid>] --why "<why>" --actor <actor> --json`
 2. **Verify:** `loom deploy verify --db <db> <ctx> --action <uuid> --artifact-dir <dir> --actor system:verifier --evidence trace:verify:<id> --json`
 3. **Authorize:** `loom deploy authorize --db <db> <ctx> --action <uuid> --actor human:<id> --evidence approval:<id> --json`
 4. **Execute:** `loom deploy execute --db <db> <ctx> --action <uuid> --target-store <store> --target-dir <real-dir> --artifact-root <real-root> --artifact-dir <dir> --service <unit.service> --health-url http://127.0.0.1:<port>/health --deadline-ms 30000 --json`
    - `--deadline-ms` is a **positive duration in milliseconds** added to `Date.now()`.
    - `--health-url` must be `http://` loopback only (`127.0.0.1`, `::1`, or `[::1]`).
    - `target-dir`, `artifact-root`, `releases/`, and `releases/<sha>` must be real directories with no symlink components.
-5. **Confirm:** `loom deploy confirm --db <db> <ctx> --action <uuid> --target-store <store> --target-dir <real-dir> --artifact-root <real-root> --service <unit.service> --health-url http://127.0.0.1:<port>/health --actor system:health --evidence trace:health:<id> --json`
+5. **Confirm:** `loom deploy confirm --db <db> <ctx> --action <uuid> --target-store <store> --target-dir <real-dir> --service <unit.service> --health-url http://127.0.0.1:<port>/health --actor system:health --evidence trace:health:<id> --json`
 6. **Inspect status (read-only):** `loom deploy status --db <db> --env staging --json` or `--action <uuid>`.
 
 ### Failure & recovery (R-004: symlink-before-restart)
@@ -113,7 +113,7 @@ to the new staged release **before** running `systemctl --user restart <unit>`.
 
 ## 6. Deferred pre-pilot / P5 backlog (tracked from G4 review)
 
-- **R-003 (remaining):** add `--reason promote` to `loom deploy propose` and remove unused `--artifact-root` requirement from `loom deploy confirm` if needed before a pilot.
+- **R-003 (closed in P6 RC-prep):** `--reason promote` added to `loom deploy propose` and unused `--artifact-root` removed from `loom deploy confirm` (via `createSystemdInspectAdapter`).
 - **R-004 (remaining):** keep `fixture:` / `synthetic: true` outbox labels until a separately authorized production-qualified deploy profile exists.
 - **R-005 (remaining):** add optional `targetStore` filtering to `deriveCurrentDeployHash` if an environment ever hosts multiple target stores.
 - **Option C:** app SQLite migration / backup-restore target adapter remains deferred until a target ships app schema migrations alongside bundles.
