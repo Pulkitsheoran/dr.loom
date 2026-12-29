@@ -1171,25 +1171,30 @@ Merged in PR #64 (`06cf4b3`); issue #63 closed.
     **`snapshotP95Ms: 793.03` <= `1000`**, `snapshotMaxMs: 925.22`,
     `htmlP95Ms: 0.2`.
   - Added read-only parent directory (WAL fail-closed, root caveat noted),
-    gateway outage (`503` + timeout), and install/update/uninstall lifecycle
-    drills in `tests/p5-drills.test.ts` (plus `interrupted` + outbox-attempt +
-    unclosed-IPv6 tests in `tests/dashboard.test.ts`).
+    gateway outage (`503` + timeout), and store init / idempotent reopen /
+    temp-dir cleanup checks in `tests/p5-drills.test.ts` (plus `interrupted` +
+    outbox-attempt + unclosed-IPv6 tests in `tests/dashboard.test.ts`).
+    *Narrowed scope note:* packaged product install/update/uninstall (outside a
+    dev checkout) is **not** proven by the store-init test; separate `v1`→`v14`
+    upgrade and backup-restore tests prove DB schema upgrade and recovery.
   - Full gate (Bun `1.5.0`): `bun run fmt && bun run lint` (80 files),
     `bun run check`, `bun test --coverage` (**355 pass / 0 fail / 4042
     expect()**, **`97.13%` funcs / `93.93%` lines**; `src/dashboard.ts`
     **`100.00%` / `98.55%`**), `bun run drill`, `p4-deploy-golden.ts`, ungated
     `p4-staging-deploy.ts` (`skipped: true`), and `git diff --check` — all
-    exit 0. Remaining human items before G5 closure: Ishan's human
-    disposition on `G5-20261228-01-AI-01` and owner G5 closure approval.
-- **Scripted CLI orientation drill (2026-12-29, owner-executed on `88f035f`):**
+    exit 0.
+- **Owner-executed CLI timing check (2026-12-29, on `88f035f`):**
   executed against throwaway `/tmp/loom-orient/drill.db` (`loom status`,
   `loom kill status`, `loom audit`); located `plan`/`committed`/`step-2`,
   `run-orient` clear vs `run:run-orient-held` `blocked: true` (`drill hold`),
   lease `supervisor-a` epoch `1`, pending high-risk action `…9001`, allowed
   action `…9002` / unresolved outbox `…9102`, and `0` unresolved domains in
-  **`2.5 s`** (`<= 05:00` target). *Provenance limit:* owner-executed
-  scripted CLI walk-through (not a blind non-author operator drill; non-author
-  drill remains a P6 pilot check).
+  **`2.5 s`**. **Does NOT satisfy `ROADMAP.md:761`:** a blind fresh-operator,
+  no-conversation-history drill has **not** been run (and no owner decision to
+  defer it to P6 is recorded yet). Remaining items before G5 closure:
+  packaged install/update/uninstall drill, blind fresh-operator orientation
+  drill (or explicit owner deferral to P6), Ishan's human disposition on
+  `G5-20261228-01-AI-01`, and owner G5 closure approval.
 
 ### P3 / G3 preparation — draft, awaiting activation
 
