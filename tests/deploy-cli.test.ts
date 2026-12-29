@@ -363,8 +363,6 @@ test("loom deploy drives propose -> verify -> authorize -> execute(unknown) -> r
 			"store:staging",
 			"--target-dir",
 			f.targetDir,
-			"--artifact-root",
-			f.artifactRoot,
 			"--service",
 			"loom-nonexistent-cli-unit.service",
 			"--health-url",
@@ -409,8 +407,6 @@ test("loom deploy drives propose -> verify -> authorize -> execute(unknown) -> r
 			"store:staging",
 			"--target-dir",
 			f.targetDir,
-			"--artifact-root",
-			f.artifactRoot,
 			"--service",
 			"loom-nonexistent-cli-unit.service",
 			"--health-url",
@@ -649,8 +645,6 @@ test("loom deploy validates flags, rejects digest mismatch and missing chains, a
 			"store:wrong",
 			"--target-dir",
 			f.targetDir,
-			"--artifact-root",
-			f.artifactRoot,
 			"--service",
 			"loom-nonexistent-cli-unit.service",
 			"--health-url",
@@ -932,25 +926,19 @@ test("G4 R-003: propose accepts --reason promote and confirm omits --artifact-ro
 				manifestSha256: manifest.manifestSha256,
 			}),
 		};
-		await s.executeDeploy(
-			db,
-			ctx,
-			{ actionId: stageId },
-			adapter,
-			{
-				defaultEffect: "deny",
-				rules: [
-					{
-						scope: "global",
-						tool: "fixture:deploy.step",
-						pattern: "*",
-						effect: "allow",
-					},
-				],
-				deadlineMs: now + 60_000,
-				authority: { kind: "root" },
-			},
-		);
+		await s.executeDeploy(db, ctx, { actionId: stageId }, adapter, {
+			defaultEffect: "deny",
+			rules: [
+				{
+					scope: "global",
+					tool: "fixture:deploy.step",
+					pattern: "*",
+					effect: "allow",
+				},
+			],
+			deadlineMs: now + 60_000,
+			authority: { kind: "root" },
+		});
 		await s.confirmDeploy(
 			db,
 			ctx,
@@ -1044,7 +1032,9 @@ test("G4 R-003: propose accepts --reason promote and confirm omits --artifact-ro
 			"--json",
 		]);
 		expect(extraFlag.exitCode).toBe(1);
-		expect(JSON.parse(extraFlag.stderr).reason).toMatch(/Unexpected option/i);
+		expect(JSON.parse(extraFlag.stderr).reason).toMatch(
+			/--artifact-root is not valid/,
+		);
 	} finally {
 		f.cleanup();
 	}
