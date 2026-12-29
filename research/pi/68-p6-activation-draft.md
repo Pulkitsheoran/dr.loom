@@ -1,13 +1,13 @@
-# P6 — Private Pilot, Release Candidate & GA Activation Packet (DRAFT)
+# P6 — Private Pilot, Release Candidate & GA Activation Packet (APPROVED & PROMOTED)
 
 - **Status:** `APPROVED & PROMOTED (2026-12-29)` — owner approved
   `1A / 2A / 3A / 4A / 5=2026-12-30`; active contract promoted to `SPEC.md`
   and `ADR-038` (`decisions.md`). Does **not** authorize production traffic,
   PII, secrets, or paid billing.
 - **Baseline:** `master` at `31ab8b6` (G5 CLOSED, private beta ceiling,
-  `ADR-037`) + maintenance branch `chore/trivy-refresh-2026-12-29` (`7ffcec8`:
-  Trivy `wp1scan8` DB `bfbb0142…`, `gitleaks 8.30.1` clean across 452 commits,
-  `bun audit` clean).
+  `ADR-037`) + maintenance refresh `43043d0` (rebased onto `31ab8b6` on
+  `feat/p6-pilot-activation`: Trivy `wp1scan8` DB `bfbb0142…`, `gitleaks 8.30.1`
+  clean across `451` commits per `SPEC.md` / `decisions.md`, `bun audit` clean).
 - **Source contract:** [ROADMAP.md §P6](../../ROADMAP.md#L698-L745) and
   [ADR-037](../../decisions.md) binding conditions.
 
@@ -47,16 +47,15 @@ for the explicitly supported configuration matrix only.
   license, zero runtime npm dependencies, Git-checkout install (`1A`).
 - **Isolated worker rootfs:** pinned `0cdf75fb…` (Bun `1.4.4`; alignment to
   `1.5.0` required on next rebuild before GA).
-- **Latest security state (`7ffcec8`):**
+- **Latest security state (`43043d0`):**
   - Trivy `0.77.0` DB `bfbb0142…` (`NextUpdate 2026-12-30T07:14:17Z`,
     `scan8.json` `ecfa0beb…`): **231 findings, 0 fixable** (`+2` unfixed
     `UNKNOWN` `perl-base`, `2` `MEDIUM→LOW` `libssl3`/`openssl`).
-  - `gitleaks 8.30.1`: clean (`7.80 MB` tree, `452 commits`).
+  - `gitleaks 8.30.1`: clean (`7.80 MB` tree, `451 commits`).
   - `bun audit`: 0 vulnerabilities (14 packages).
 - **Active maintenance / decision deadlines:**
-  - OpenRouter fixture allowance: **`2027-01-08T00:00:00Z`** (expires during
-    week 2 of a 4-week pilot — must be extended, replaced, or capped before
-    start!).
+  - OpenRouter fixture allowance: **`2027-02-05T00:00:00Z`** (extended from
+    `2027-01-08T00:00:00Z` for the P6 pilot under `ADR-038`).
   - Named HIGH CVE exception (`CVE-2026-146838`, `libc-bin`/`libc6`):
     **`2027-01-11`**.
   - Trivy DB rescan cadence: daily / before `NextUpdate`.
@@ -70,9 +69,9 @@ selects a pre-GA feature:
   approved.
 - `decisions.md` — record owner P6 authorization ADR (pilot repos, staging
   targets, provider/model/budget pin, and pre-GA deferral list).
-- `research/pilot/` *(new, created on activation)*:
-  - `pilot-log.jsonl` or `pilot-attempts.md` — sanitized append-only log of all
-    ≥30 attempts (no secrets, prompts, internal IPs, or raw credentials).
+- `research/pilot/` *(created on activation)*:
+  - `pilot-attempts.md` — sanitized append-only log of all ≥30 attempts (no
+    secrets, prompts, internal IPs, or raw credentials).
   - `operator-drill.md` — blind non-author runbook drill record (`1A` install,
     status/resume, backup/restore).
   - `p6-g6-evidence-map.md` — final RC/GA evidence map vs P3 baselines.
@@ -138,7 +137,7 @@ selects a pre-GA feature:
 
 ---
 
-## Owner decisions needed to activate P6
+## Owner decisions (resolved 2026-12-29: `1A / 2A / 3A / 4A / 5=2026-12-30`)
 
 | # | Decision | Options | Recommended |
 | --- | --- | --- | --- |
