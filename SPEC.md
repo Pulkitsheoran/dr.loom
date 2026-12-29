@@ -1201,8 +1201,11 @@ Merged in PR #64 (`06cf4b3`); issue #63 closed.
   and `0` unresolved domains in **`2.5 s`** (`<= 05:00` target). *Provenance
   note:* owner-relayed run using provided step-by-step CLI commands (not an
   unassisted runbook-only blind test; unassisted operator observation continues
-  in P6). Remaining items before G5 closure: Ishan's explicit human
-  disposition on `G5-20261228-01-AI-01` and owner G5 closure approval.
+  in P6). PR #65 merged at `3f0c4ad`. Owner relayed *"Approved by Ishan"* on
+  `2026-12-29` for `G5-20261228-01-AI-01` (recorded in
+  [2026-12-28-p5-g5-gate-06cf4b3.md](research/reviews/2026-12-28-p5-g5-gate-06cf4b3.md),
+  no direct signature claimed). Remaining item before G5 closure: explicit
+  owner G5 closure approval (P6 pilot remains separately owner-authorized).
 
 ### P3 / G3 preparation — draft, awaiting activation
 
