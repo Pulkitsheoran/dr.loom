@@ -3926,6 +3926,55 @@ R-001, R-002, R-003, R-005, and R-009 without schema migrations or modifying
 **Consequences & Tech Debt:** Breaking change to the TypeScript shape of
 `DashboardSnapshot["selectedRun"]["outbox"]`, `["leases"]`, and `["domains"]`
 (no external callers exist in-repo; exported types updated in `src/index.ts`).
-No measured performance delta yet; full 100k-audit benchmark (R-006) and HTML
-projection expansion (R-004) remain separate follow-up work. Owner:
-implementing developer; review/merge remains with Ishan Singh.
+No measured performance delta at PR #64 time; full 100k-audit benchmark
+(R-006) and HTML projection expansion (R-004) were subsequently completed in
+PR #65 (`3f0c4ad`). Owner: implementing developer; review/merge remains with
+Ishan Singh.
+
+## [ADR-037] - 2026-12-29 (P5 / G5 conditional closure)
+
+**Title:** Close G5 at private-beta ceiling using the Git-checkout (`1A`) install profile.
+
+**Status:** Accepted — owner-approved 2026-12-29, effective upon merge of `docs/p5-g5-disposition`.
+
+**Context & Problem Statement:** Following PR #65 (`3f0c4ad`), G5 required
+recording the supported private-beta install/update/uninstall profile,
+clarifying provenance of the `2.5 s` CLI orientation walkthrough, recording
+Ishan Singh's owner-relayed disposition on `G5-20261228-01-AI-01`
+(`06cf4b3`), and defining explicit conditions for closing G5 without implying
+P6 or production authorization.
+
+**Options Evaluated:**
+1. Hold G5 open until standalone binary/tarball packaging (`1B`) and an
+   unassisted blind non-author operator drill complete. Safer against packaging
+   and usability unknowns, but delays private-beta closure past P5's scope
+   while `1B` and non-author pilot observation belong pre-GA / P6.
+2. Close G5 at the private-beta ceiling on the verified Git-checkout install
+   profile (`1A`, `dcbd669` → `63253a8`, Bun `1.5.0`, `LIFECYCLE_OK`), keeping
+   `1B`, Option C, and unassisted blind runbook observation explicitly deferred
+   under binding conditions and preserving separate P6 authorization.
+
+**Decision & Rationale:** Owner approved option 2 under four binding
+conditions:
+1. **Beta install profile:** Git-checkout with `bun install --frozen-lockfile`
+   (`1A`) only; standalone binary/tarball packaging (`1B`) deferred to pre-GA.
+2. **No production / P6 extension:** **Option C** app SQLite migrations remain
+   deferred; **P6** production-like pilot requires separate explicit owner
+   authorization.
+3. **Orientation follow-through:** owner relayed that the `2.5 s` scripted CLI
+   walkthrough (`88f035f`) was performed by **Ishan Singh (Principal
+   Developer)** using supplied step-by-step commands; unassisted blind
+   runbook-only operator observation continues as part of P6.
+4. **Maintenance dates preserved:** Trivy DB `07d60aea…`
+   (`2026-12-29T13:15:19Z`), OpenRouter fixture allowance
+   (`2027-01-08T00:00:00Z`), and `CVE-2026-146838` exception review
+   (`2027-01-11`).
+
+**Consequences & Tech Debt:** Owner relayed *"Approved by Ishan"* on
+`2026-12-29` for `G5-20261228-01-AI-01` (appended in
+`research/reviews/2026-12-28-p5-g5-gate-06cf4b3.md`, no direct cryptographic
+signature claimed; distinct from subsequent remediation SHAs `3f0c4ad` and
+`8659960`). PR #65 merged at `3f0c4ad`; follow-up `8659960` brings `1A` and
+walkthrough provenance onto the branch. No measured runtime performance delta
+in this docs-only decision. Owner: project owner / Ishan Singh for merge and
+upcoming maintenance refreshes.
