@@ -22,16 +22,20 @@ import {
 	type DeployTargetStep,
 } from "./deploy.ts";
 
-export interface SystemdDeployAdapterOptions {
+export interface SystemdInspectAdapterOptions {
 	targetStore: string;
 	targetDir: string;
-	artifactRoot: string;
 	serviceName: string;
 	healthUrl?: string;
-	resolveArtifactDir: (manifestSha256: string) => string;
 	runCommand?: (argv: string[]) => number;
 	probe?: (healthUrl: string) => Promise<boolean>;
 	healthTimeoutMs?: number;
+}
+
+export interface SystemdDeployAdapterOptions
+	extends SystemdInspectAdapterOptions {
+	artifactRoot: string;
+	resolveArtifactDir: (manifestSha256: string) => string;
 }
 
 const SERVICE_RE = /^[a-z0-9][a-z0-9._-]{0,63}\.service$/;
@@ -121,9 +125,9 @@ async function defaultProbe(url: string, timeoutMs: number): Promise<boolean> {
 	}
 }
 
-export function createSystemdDeployAdapter(
-	options: SystemdDeployAdapterOptions,
-): DeployTargetAdapter {
+export function createSystemdInspectAdapter(
+	options: SystemdInspectAdapterOptions,
+): Pick<DeployTargetAdapter, "inspect"> {
 	if (
 		typeof options.targetStore !== "string" ||
 		options.targetStore.trim().length === 0
@@ -135,7 +139,6 @@ export function createSystemdDeployAdapter(
 	)
 		throw new Error("Invalid systemd service name");
 	const targetDir = assertRealDir(options.targetDir, "targetDir");
-	const artifactRoot = assertRealDir(options.artifactRoot, "artifactRoot");
 	if (!options.healthUrl && !options.probe)
 		throw new Error("healthUrl or probe is required");
 	const healthUrl = options.healthUrl
@@ -145,6 +148,75 @@ export function createSystemdDeployAdapter(
 	const runCommand = options.runCommand ?? defaultRunCommand;
 	const probe =
 		options.probe ?? ((url: string) => defaultProbe(url, timeoutMs));
+	const releasesDir = join(targetDir, "releases");
+	const currentLink = join(targetDir, "current");
+
+	const assertStore = (targetStore: string): void => {
+		if (targetStore !== options.targetStore)
+			throw new Error("Target store does not match systemd adapter binding");
+	};
+
+	return {
+		inspect: async (targetStore: string): Promise<DeployTargetInspection> => {
+			assertStore(targetStore);
+			let st: ReturnType<typeof lstatSync>;
+			try {
+				st = lstatSync(currentLink);
+			} catch (err) {
+				if (isEnoent(err)) return { healthy: false, manifestSha256: null };
+				throw err;
+			}
+			if (!st.isSymbolicLink()) return { healthy: false, manifestSha256: null };
+			let realReleasesDir: string;
+			try {
+				realReleasesDir = assertContainedRealDir(
+					targetDir,
+					releasesDir,
+					"releasesDir",
+				);
+			} catch {
+				return { healthy: false, manifestSha256: null };
+			}
+			const linkTarget = resolve(targetDir, readlinkSync(currentLink));
+			const releasesPrefix = `${realReleasesDir}/`;
+			if (!linkTarget.startsWith(releasesPrefix))
+				return { healthy: false, manifestSha256: null };
+			const leaf = linkTarget.slice(releasesPrefix.length);
+			if (!/^[a-f0-9]{64}$/.test(leaf))
+				return { healthy: false, manifestSha256: null };
+			try {
+				assertContainedRealDir(realReleasesDir, linkTarget, "releaseDir");
+			} catch {
+				return { healthy: false, manifestSha256: null };
+			}
+			const live = buildDeployManifest(linkTarget);
+			if (live.manifestSha256 !== leaf) {
+				return { healthy: false, manifestSha256: live.manifestSha256 };
+			}
+			const active =
+				runCommand([
+					"systemctl",
+					"--user",
+					"is-active",
+					"--quiet",
+					options.serviceName,
+				]) === 0;
+			const probed = await probe(healthUrl ?? "");
+			return {
+				healthy: active && probed,
+				manifestSha256: live.manifestSha256,
+			};
+		},
+	};
+}
+
+export function createSystemdDeployAdapter(
+	options: SystemdDeployAdapterOptions,
+): DeployTargetAdapter {
+	const inspector = createSystemdInspectAdapter(options);
+	const targetDir = assertRealDir(options.targetDir, "targetDir");
+	const artifactRoot = assertRealDir(options.artifactRoot, "artifactRoot");
+	const runCommand = options.runCommand ?? defaultRunCommand;
 	const releasesDir = join(targetDir, "releases");
 	const currentLink = join(targetDir, "current");
 
@@ -255,55 +327,6 @@ export function createSystemdDeployAdapter(
 				receiptRef: `trace:systemd:${options.serviceName}:${sha.slice(0, 12)}`,
 			};
 		},
-		inspect: async (targetStore: string): Promise<DeployTargetInspection> => {
-			assertStore(targetStore);
-			let st: ReturnType<typeof lstatSync>;
-			try {
-				st = lstatSync(currentLink);
-			} catch (err) {
-				if (isEnoent(err)) return { healthy: false, manifestSha256: null };
-				throw err;
-			}
-			if (!st.isSymbolicLink()) return { healthy: false, manifestSha256: null };
-			let realReleasesDir: string;
-			try {
-				realReleasesDir = assertContainedRealDir(
-					targetDir,
-					releasesDir,
-					"releasesDir",
-				);
-			} catch {
-				return { healthy: false, manifestSha256: null };
-			}
-			const linkTarget = resolve(targetDir, readlinkSync(currentLink));
-			const releasesPrefix = `${realReleasesDir}/`;
-			if (!linkTarget.startsWith(releasesPrefix))
-				return { healthy: false, manifestSha256: null };
-			const leaf = linkTarget.slice(releasesPrefix.length);
-			if (!/^[a-f0-9]{64}$/.test(leaf))
-				return { healthy: false, manifestSha256: null };
-			try {
-				assertContainedRealDir(realReleasesDir, linkTarget, "releaseDir");
-			} catch {
-				return { healthy: false, manifestSha256: null };
-			}
-			const live = buildDeployManifest(linkTarget);
-			if (live.manifestSha256 !== leaf) {
-				return { healthy: false, manifestSha256: live.manifestSha256 };
-			}
-			const active =
-				runCommand([
-					"systemctl",
-					"--user",
-					"is-active",
-					"--quiet",
-					options.serviceName,
-				]) === 0;
-			const probed = await probe(healthUrl ?? "");
-			return {
-				healthy: active && probed,
-				manifestSha256: live.manifestSha256,
-			};
-		},
+		inspect: inspector.inspect,
 	};
 }

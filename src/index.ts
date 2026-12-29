@@ -44,8 +44,14 @@ export {
 	reconcileDeploy,
 	verifyDeploy,
 } from "./deploy.ts";
-export type { SystemdDeployAdapterOptions } from "./deploy-systemd.ts";
-export { createSystemdDeployAdapter } from "./deploy-systemd.ts";
+export type {
+	SystemdDeployAdapterOptions,
+	SystemdInspectAdapterOptions,
+} from "./deploy-systemd.ts";
+export {
+	createSystemdDeployAdapter,
+	createSystemdInspectAdapter,
+} from "./deploy-systemd.ts";
 export type { FrameworkInstallation, FrameworkRevision } from "./framework.ts";
 export {
 	checkFramework,
