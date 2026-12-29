@@ -412,69 +412,162 @@ function formatTruncatedSuffix(
 	return truncated ? ` (showing ${shown} of ${total})` : "";
 }
 
-export function renderDashboardHtml(snapshot: DashboardSnapshot): string {
-	const runRows = snapshot.runs.items
-		.map(
-			(r) =>
-				`<tr><td><a href="/?run=${encodeURIComponent(r.runId)}&amp;limit=${snapshot.runs.limit}&amp;offset=${snapshot.runs.offset}">${escapeHtml(r.runId)}</a>${r.legacy ? " (legacy)" : ""}</td><td>${escapeHtml(r.goal)}</td><td>${escapeHtml(r.scale)}</td><td>${r.killed ? "KILLED" : "clear"}</td><td>${escapeHtml(r.createdAt)}</td></tr>`,
-		)
+function renderTable(
+	caption: string,
+	headers: string[],
+	rows: string[][],
+	emptyText: string,
+): string {
+	const head = headers
+		.map((h) => `<th scope="col">${escapeHtml(h)}</th>`)
 		.join("");
+	const body = rows.length
+		? rows
+				.map(
+					(cells) => `<tr>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`,
+				)
+				.join("")
+		: `<tr><td colspan="${headers.length}">${escapeHtml(emptyText)}</td></tr>`;
+	return `<table><caption>${escapeHtml(caption)}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+export function renderDashboardHtml(snapshot: DashboardSnapshot): string {
+	const sel = snapshot.selectedRun;
+	const runQuery = sel ? `run=${encodeURIComponent(sel.runId)}&amp;` : "";
+	const runRows = snapshot.runs.items.map((r) => [
+		`<a href="/?run=${encodeURIComponent(r.runId)}&amp;limit=${snapshot.runs.limit}&amp;offset=${snapshot.runs.offset}">${escapeHtml(r.runId)}</a>${r.legacy ? " (legacy)" : ""}`,
+		escapeHtml(r.goal),
+		escapeHtml(r.scale),
+		r.killed ? "KILLED" : "clear",
+		escapeHtml(r.createdAt),
+	]);
 	const prevOffset = Math.max(0, snapshot.runs.offset - snapshot.runs.limit);
 	const pager = [
 		snapshot.runs.offset > 0
-			? `<a href="/?limit=${snapshot.runs.limit}&amp;offset=${prevOffset}">Previous</a>`
+			? `<a href="/?${runQuery}limit=${snapshot.runs.limit}&amp;offset=${prevOffset}">Previous</a>`
 			: "",
 		snapshot.runs.nextCursor !== null
-			? `<a href="/?limit=${snapshot.runs.limit}&amp;offset=${snapshot.runs.nextCursor}">Next</a>`
+			? `<a href="/?${runQuery}limit=${snapshot.runs.limit}&amp;offset=${snapshot.runs.nextCursor}">Next</a>`
 			: "",
 	]
 		.filter(Boolean)
 		.join(" | ");
 
-	const sel = snapshot.selectedRun;
 	const outboxLabel = sel
 		? `${sel.totals.outbox}${formatTruncatedSuffix(sel.outbox.length, sel.totals.outbox, sel.truncated.outbox)}`
 		: "";
-	const tasksCaption = sel
-		? `Tasks${formatTruncatedSuffix(sel.tasks.length, sel.totals.tasks, sel.truncated.tasks)}`
-		: "Tasks";
-	const deploysCaption = sel
-		? `Recent deploys${formatTruncatedSuffix(sel.deployChains.length, sel.totals.deployChains, sel.truncated.deployChains)}`
-		: "Recent deploys";
 	const detailSection = sel
 		? `<section aria-label="Selected run">
 <h2>Run: ${escapeHtml(sel.runId)}</h2>
-<p><strong>Goal:</strong> ${escapeHtml(sel.goal ?? "(legacy)")} | <strong>Kill:</strong> ${sel.kills.blocked ? "BLOCKED" : "clear"} | <strong>Pending approvals:</strong> ${sel.pendingApprovals.length} | <strong>Unresolved outbox:</strong> ${outboxLabel}</p>
-<table><caption>Budgets</caption><thead><tr><th>Kind</th><th>Used</th><th>Limit</th><th>Mode</th></tr></thead><tbody>${
-				sel.budgets.length
-					? sel.budgets
-							.map(
-								(b) =>
-									`<tr><td>${escapeHtml(b.kind)}</td><td>${b.used}</td><td>${b.limit ?? "unbounded"}</td><td>${escapeHtml(b.mode)}</td></tr>`,
-							)
-							.join("")
-					: '<tr><td colspan="4">No budgets configured</td></tr>'
-			}</tbody></table>
-<table><caption>${tasksCaption}</caption><thead><tr><th>Task</th><th>Role</th><th>Status</th></tr></thead><tbody>${
-				sel.tasks.length
-					? sel.tasks
-							.map(
-								(t) =>
-									`<tr><td>${escapeHtml(t.taskId)}</td><td>${escapeHtml(t.role)}</td><td>${escapeHtml(t.state)}</td></tr>`,
-							)
-							.join("")
-					: '<tr><td colspan="3">No tasks</td></tr>'
-			}</tbody></table>
-<table><caption>${deploysCaption}</caption><thead><tr><th>Action</th><th>Env</th><th>Manifest</th><th>Gate</th></tr></thead><tbody>${
-				sel.deployChains.length
-					? sel.deployChains
-							.map(
-								(d) =>
-									`<tr><td>${escapeHtml(d.actionId)}</td><td>${escapeHtml(d.environment)}</td><td>${escapeHtml(d.manifestSha256.slice(0, 12))}</td><td>${escapeHtml(d.latestGate ?? "-")} (${escapeHtml(d.latestOutcome ?? "-")})</td></tr>`,
-							)
-							.join("")
-					: '<tr><td colspan="4">No deploy chains</td></tr>'
-			}</tbody></table>
+<p><strong>Goal:</strong> ${escapeHtml(sel.goal ?? "(legacy)")} | <strong>Kill:</strong> ${sel.kills.blocked ? "BLOCKED" : "clear"} | <strong>Pending approvals:</strong> ${sel.pendingApprovals.length} | <strong>Interrupted actions:</strong> ${sel.interruptedActions.length} | <strong>Unresolved outbox:</strong> ${outboxLabel}</p>
+${renderTable(
+	"Leases",
+	["Workspace ref", "Owner", "Epoch", "Expires", "State"],
+	sel.leases.map((l) => [
+		escapeHtml(l.workspaceRef),
+		escapeHtml(l.owner),
+		String(l.epoch),
+		escapeHtml(new Date(l.expiresAt).toISOString()),
+		l.expired ? "expired" : "active",
+	]),
+	"No leases held",
+)}
+${renderTable(
+	"Threads",
+	["Thread", "Latest phase", "Status", "Last committed", "Resume point"],
+	sel.threads.map((t) => [
+		escapeHtml(t.threadId),
+		escapeHtml(t.latest?.phase ?? "-"),
+		escapeHtml(t.latest?.status ?? "-"),
+		escapeHtml(t.lastCommitted?.phase ?? "-"),
+		escapeHtml(t.latest?.resumePoint ?? "-"),
+	]),
+	"No transitions",
+)}
+${renderTable(
+	"Pending approvals",
+	["Action ID", "Thread", "Action", "Tier", "Decision", "Actor"],
+	sel.pendingApprovals.map((a) => [
+		escapeHtml(a.actionId),
+		escapeHtml(a.threadId),
+		escapeHtml(a.action),
+		escapeHtml(a.tier ?? "-"),
+		escapeHtml(a.decision),
+		escapeHtml(a.actor ?? "-"),
+	]),
+	"No pending approvals",
+)}
+${renderTable(
+	"Interrupted actions",
+	["Action ID", "Thread", "Action", "Outcome", "Actor"],
+	sel.interruptedActions.map((a) => [
+		escapeHtml(a.actionId),
+		escapeHtml(a.threadId),
+		escapeHtml(a.action),
+		escapeHtml(a.outcome),
+		escapeHtml(a.actor ?? "-"),
+	]),
+	"No interrupted actions",
+)}
+${renderTable(
+	`Unresolved outbox${formatTruncatedSuffix(sel.outbox.length, sel.totals.outbox, sel.truncated.outbox)}`,
+	["Intent ID", "Kind", "Target", "State", "Attempts", "Latest attempt"],
+	sel.outbox.map((o) => [
+		escapeHtml(o.intentId),
+		escapeHtml(o.kind),
+		escapeHtml(o.target),
+		escapeHtml(o.state),
+		String(o.attemptCount),
+		o.latestAttempt
+			? `${escapeHtml(o.latestAttempt.state)} (${escapeHtml(o.latestAttempt.owner)} e${o.latestAttempt.epoch})`
+			: "-",
+	]),
+	"No unresolved outbox intents",
+)}
+${renderTable(
+	`Domains${formatTruncatedSuffix(sel.domains.length, sel.totals.domains, sel.truncated.domains)}`,
+	["Domain ID", "Thread", "Backend", "Last event", "State"],
+	sel.domains.map((d) => [
+		escapeHtml(d.domainId),
+		escapeHtml(d.threadId),
+		escapeHtml(d.backend ?? "-"),
+		escapeHtml(d.lastKind ?? "-"),
+		d.unresolved ? "unresolved" : d.reconciled ? "reconciled" : "settled",
+	]),
+	"No domains",
+)}
+${renderTable(
+	"Budgets",
+	["Kind", "Used", "Limit", "Mode"],
+	sel.budgets.map((b) => [
+		escapeHtml(b.kind),
+		String(b.used),
+		b.limit === null ? "unbounded" : String(b.limit),
+		escapeHtml(b.mode),
+	]),
+	"No budgets configured",
+)}
+${renderTable(
+	`Tasks${formatTruncatedSuffix(sel.tasks.length, sel.totals.tasks, sel.truncated.tasks)}`,
+	["Task", "Role", "Status"],
+	sel.tasks.map((t) => [
+		escapeHtml(t.taskId),
+		escapeHtml(t.role),
+		escapeHtml(t.state),
+	]),
+	"No tasks",
+)}
+${renderTable(
+	`Recent deploys${formatTruncatedSuffix(sel.deployChains.length, sel.totals.deployChains, sel.truncated.deployChains)}`,
+	["Action", "Env", "Manifest", "Gate"],
+	sel.deployChains.map((d) => [
+		escapeHtml(d.actionId),
+		escapeHtml(d.environment),
+		escapeHtml(d.manifestSha256.slice(0, 12)),
+		`${escapeHtml(d.latestGate ?? "-")} (${escapeHtml(d.latestOutcome ?? "-")})`,
+	]),
+	"No deploy chains",
+)}
 </section>`
 		: "";
 
@@ -492,23 +585,28 @@ table{width:100%;border-collapse:collapse;margin:.5rem 0 1rem}
 caption{text-align:left;font-weight:600;margin-bottom:.25rem}
 th,td{border:1px solid #7774;padding:.4rem .55rem;text-align:left;vertical-align:top}
 a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.skip{position:absolute;left:-9999px}.skip:focus{position:static;display:inline-block;margin-bottom:.5rem}
 .badge{font-size:.875rem;font-weight:600}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to main content</a>
 <header>
 <h1>Loom Operator Status</h1>
 <p class="badge">read-only (no write authority) — data as of ${escapeHtml(snapshot.asOf)}</p>
 <nav aria-label="Primary"><a href="/">Runs</a> | <a href="/api/snapshot">JSON snapshot</a> | <a href="/healthz">Health</a></nav>
 </header>
-<main>
+<main id="main">
 <section aria-label="Global status">
 <p><strong>Global kill:</strong> ${snapshot.globalKill.blocked ? "BLOCKED" : "clear"} | <strong>Unresolved domains:</strong> ${snapshot.unresolvedDomains.domains.length} | <strong>Staging deploy:</strong> ${escapeHtml(snapshot.deploy.staging?.slice(0, 12) ?? "none")} | <strong>Prod deploy:</strong> ${escapeHtml(snapshot.deploy.prod?.slice(0, 12) ?? "none")}</p>
 </section>
 <section aria-label="Runs">
-<table><caption>Runs (${snapshot.runs.total} total)</caption><thead><tr><th>Run ID</th><th>Goal</th><th>Scale</th><th>Kill</th><th>Created</th></tr></thead><tbody>${
-		runRows || '<tr><td colspan="5">No runs recorded</td></tr>'
-	}</tbody></table>
+${renderTable(
+	`Runs (${snapshot.runs.total} total)`,
+	["Run ID", "Goal", "Scale", "Kill", "Created"],
+	runRows,
+	"No runs recorded",
+)}
 <nav aria-label="Pagination">${pager || "Page 1"}</nav>
 </section>
 ${detailSection}

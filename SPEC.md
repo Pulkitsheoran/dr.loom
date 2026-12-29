@@ -1029,7 +1029,7 @@ Verified on Bun `1.5.0`:
   `git diff --check` — all exit 0.
 Merged in PR #62 (`399f7c6`).
 
-### P5 Slice 4 — Issue #63 remediation (PR #64 open, awaiting merge)
+### P5 Slice 4 — Issue #63 remediation (merged)
 
 1. **Objective and scope.** Resolve all six confirmed defects tracked in
    [issue #63](https://github.com/ishansing/dr.loom/issues/63) from the PR
@@ -1135,9 +1135,66 @@ Merged in PR #62 (`399f7c6`).
   SHA-256 `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`):
   `dir` (`4.10 MB`) and `git` (`420 commits`, `4.40 MB`) — exit 0, no leaks
   found.
-- Upstream CI on PR #64 (`67ce1f4`, pinned Bun `1.5.0`, run
-  [`52111605469`](https://github.com/ishansing/dr.loom/actions/runs/52111605469/job/161136707679))
-  — **SUCCESS** (re-run pending after review follow-up push).
+- Upstream CI on PR #64 (`b5b2ab6`, pinned Bun `1.5.0`, run
+  [`52120109572`](https://github.com/ishansing/dr.loom/actions/runs/52120109572/job/161163777906))
+  — **SUCCESS** (supersedes `67ce1f4` run `52111605469`).
+Merged in PR #64 (`06cf4b3`); issue #63 closed.
+
+**Post-merge G5 readiness check & R-001 refresh (2026-12-28, `docs/p5-g5-review`):**
+- Clean `master` `06cf4b3`: `bun run lint` (79 files), `bun run check`,
+  `bun test --coverage` (**351 pass / 0 fail / 4017 expect()**, **`97.13%`
+  funcs / `93.82%` lines**; `src/dashboard.ts` `100.00% / 96.69%`),
+  `bun run drill`, `p4-deploy-golden.ts`, ungated `p4-staging-deploy.ts`
+  (`skipped: true`), and `bun audit` (0 vulnerabilities, 14 packages) — all
+  exit 0 on Bun `1.5.0`.
+- `ishan-reviewer` advisory report persisted at
+  [2026-12-28-p5-g5-gate-06cf4b3.md](research/reviews/2026-12-28-p5-g5-gate-06cf4b3.md)
+  (`G5-20261228-01-AI-01`, `CHANGES REQUESTED`, disposition `PENDING`).
+- **R-001 closed:** checksum-verified `gitleaks 8.30.1` restored (`dir`
+  `7.77 MB` and `git` `428 commits`, `4.42 MB` — exit 0, 0 leaks); Trivy
+  `0.77.0` DB refreshed on staging VM into `/mnt/loom-data/loom-lab/wp1scan7`
+  (`07d60aea5044d23b8b462a90d96208baff151318e46ec835e743e6d6d70094f4`,
+  `UpdatedAt 2026-12-28T13:15:19Z`, `NextUpdate 2026-12-29T13:15:19Z`;
+  `scan7.json` SHA-256
+  `c816de0ac26c198488273164f9fac6f4f0502f4052d5cdf3f745a93dd5b8729d`):
+  **229 findings, 0 fixable** (`CRITICAL 1, HIGH 11, MEDIUM 110, LOW 97,
+  UNKNOWN 10`; **0 added / 0 removed / 0 reclassified** vs `wp1scan6`
+  `a109e73f…`).
+- **R-002 / R-004 / R-006 remediation (2026-12-28, `docs/p5-g5-review`):**
+  - Expanded `renderDashboardHtml` (`src/dashboard.ts`) with redacted tables
+    (`Leases`, `Threads`, `Pending approvals`, `Interrupted actions`,
+    `Unresolved outbox`, `Domains` with truncation suffixes), preserved `&run=`
+    on `Previous`/`Next` pager links, added `scope="col"` on headers and a skip
+    link (`#main`).
+  - Added `tests/evals/p5-load-bench.ts` (100,000 valid audit rows, Bun `1.5.0`,
+    AMD Ryzen 9 5900HS / 16 threads, 20 samples): **`snapshotP50Ms: 331.76`**,
+    **`snapshotP95Ms: 793.03` <= `1000`**, `snapshotMaxMs: 925.22`,
+    `htmlP95Ms: 0.2`.
+  - Added read-only parent directory (WAL fail-closed, root caveat noted),
+    gateway outage (`503` + timeout), and store init / idempotent reopen /
+    temp-dir cleanup checks in `tests/p5-drills.test.ts` (plus `interrupted` +
+    outbox-attempt + unclosed-IPv6 tests in `tests/dashboard.test.ts`).
+    *Narrowed scope note:* packaged product install/update/uninstall (outside a
+    dev checkout) is **not** proven by the store-init test; separate `v1`→`v14`
+    upgrade and backup-restore tests prove DB schema upgrade and recovery.
+  - Full gate (Bun `1.5.0`): `bun run fmt && bun run lint` (80 files),
+    `bun run check`, `bun test --coverage` (**355 pass / 0 fail / 4042
+    expect()**, **`97.13%` funcs / `93.93%` lines**; `src/dashboard.ts`
+    **`100.00%` / `98.55%`**), `bun run drill`, `p4-deploy-golden.ts`, ungated
+    `p4-staging-deploy.ts` (`skipped: true`), and `git diff --check` — all
+    exit 0.
+- **Owner-executed CLI timing check (2026-12-29, on `88f035f`):**
+  executed against throwaway `/tmp/loom-orient/drill.db` (`loom status`,
+  `loom kill status`, `loom audit`); located `plan`/`committed`/`step-2`,
+  `run-orient` clear vs `run:run-orient-held` `blocked: true` (`drill hold`),
+  lease `supervisor-a` epoch `1`, pending high-risk action `…9001`, allowed
+  action `…9002` / unresolved outbox `…9102`, and `0` unresolved domains in
+  **`2.5 s`**. **Does NOT satisfy `ROADMAP.md:761`:** a blind fresh-operator,
+  no-conversation-history drill has **not** been run (and no owner decision to
+  defer it to P6 is recorded yet). Remaining items before G5 closure:
+  packaged install/update/uninstall drill, blind fresh-operator orientation
+  drill (or explicit owner deferral to P6), Ishan's human disposition on
+  `G5-20261228-01-AI-01`, and owner G5 closure approval.
 
 ### P3 / G3 preparation — draft, awaiting activation
 

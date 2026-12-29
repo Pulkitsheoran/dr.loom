@@ -813,10 +813,151 @@ test("PR #64 review follow-up: bare ::1, missing/duplicate Host, malformed URL, 
 			expect(html).toContain("Tasks (showing 2 of 3)");
 			expect(html).toContain("Recent deploys (showing 2 of 3)");
 			expect(html).toContain("Unresolved outbox:</strong> 3 (showing 2 of 3)");
+			expect(html).toContain("Domains (showing 2 of 3)");
+			expect(html).toContain("Leases");
+			expect(html).toContain("Threads");
+			expect(html).toContain("Pending approvals");
+			expect(html).toContain("Interrupted actions");
+			expect(html).toContain('scope="col"');
+			expect(html).toContain('href="#main"');
+			expect(html).toContain('id="main"');
+			// Pager preserves active ?run= parameter across pagination.
+			expect(html).toContain('href="/?run=run-alpha&amp;limit=2&amp;offset=2"');
 		} finally {
 			db.close();
 		}
 	} finally {
 		f.cleanup();
 	}
+});
+
+test("R-004/R-006: HTML renders outbox attempts, handles pre-v14 DBs, unclosed IPv6 Host, and query errors", async () => {
+	const f = makeDbFixture();
+	const db = s.openDb(f.dbPath);
+	try {
+		const now = Date.now();
+		const ctx: s.WriteContext = {
+			runId: "run-alpha",
+			threadId: "main",
+			workspace: "/fixture/run-alpha",
+			owner: "supervisor",
+			epoch: 1,
+			nowMs: now,
+		};
+		const aid = "00000000-0000-4000-8000-000000006901";
+		const iid = "00000000-0000-4000-8000-000000006902";
+		const intAid = "00000000-0000-4000-8000-000000006903";
+		db.transaction(() => {
+			s.openAction(db, {
+				runId: ctx.runId,
+				threadId: ctx.threadId,
+				actionId: intAid,
+				action: "interrupted-op",
+				actor: "agent:builder",
+				tier: "standard",
+				evidenceRef: "trace:int:1",
+			});
+			s.recordVerdict(db, {
+				runId: ctx.runId,
+				threadId: ctx.threadId,
+				actionId: intAid,
+				decision: "allowed",
+				actor: "human:ops",
+				evidenceRef: "approval:int:1",
+			});
+			s.recordFinish(db, {
+				runId: ctx.runId,
+				threadId: ctx.threadId,
+				actionId: intAid,
+				actor: "system:supervisor",
+				outcome: "interrupted",
+				evidenceRef: "trace:int:done",
+			});
+			s.openAction(db, {
+				runId: ctx.runId,
+				threadId: ctx.threadId,
+				actionId: aid,
+				action: "act",
+				actor: "agent:builder",
+				tier: "standard",
+				evidenceRef: "trace:att:1",
+			});
+			s.recordVerdict(db, {
+				runId: ctx.runId,
+				threadId: ctx.threadId,
+				actionId: aid,
+				decision: "allowed",
+				actor: "human:ops",
+				evidenceRef: "approval:att:1",
+			});
+			s.enqueueOutbox(db, ctx, {
+				intentId: iid,
+				actionId: aid,
+				kind: "fixture:noop",
+				target: "fixture:noop:att",
+				payload: JSON.stringify({ n: 1 }),
+				replay: "reconcile",
+			});
+		}).immediate();
+		const policy: s.RelayPolicy = {
+			defaultEffect: "deny",
+			rules: [
+				{
+					scope: "global",
+					tool: "fixture:*",
+					pattern: "fixture:*",
+					effect: "allow",
+				},
+			],
+			deadlineMs: now + 60_000,
+			authority: { kind: "root" },
+		};
+		await s.relayBatch(db, ctx, policy, {
+			synthetic: true,
+			kind: "fixture:noop",
+			target: "fixture:noop:att",
+			replay: "reconcile",
+			execute: async () => ({
+				outcome: "unknown",
+				evidenceRef: "trace:relay:att",
+			}),
+		});
+		const snap = buildDashboardSnapshot(db, { runId: "run-alpha", limit: 5 });
+		expect(snap.selectedRun?.outbox[0]?.latestAttempt?.state).toBe("unknown");
+		const html = renderDashboardHtml(snap);
+		expect(html).toContain("unknown (supervisor e1)");
+		expect(html).toContain("interrupted-op");
+		expect(html).toContain('scope="col"');
+	} finally {
+		db.close();
+	}
+
+	// Unclosed bracket Host header returns 403.
+	const badBracket = handleDashboardRequest(
+		{
+			method: "GET",
+			headers: new Headers({ host: "[::1" }),
+			url: "http://127.0.0.1/healthz",
+		} as Request,
+		{ dbPath: f.dbPath },
+	);
+	expect(badBracket.status).toBe(403);
+
+	// Unexpected SQLite error inside buildDashboardSnapshot returns 500 without leaking paths.
+	const { Database } = await import("bun:sqlite");
+	const brokenDb = join(f.root, "broken.db");
+	const raw = new Database(brokenDb);
+	raw.exec(
+		"PRAGMA user_version = 14; CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL); INSERT INTO schema_migrations VALUES (14, '2026-01-01T00:00:00Z');",
+	);
+	raw.close();
+	const errRes = handleDashboardRequest(
+		new Request("http://127.0.0.1/api/snapshot", {
+			headers: { host: "127.0.0.1" },
+		}),
+		{ dbPath: brokenDb },
+	);
+	expect([500, 503]).toContain(errRes.status);
+	expect(await errRes.text()).not.toContain(f.root);
+	f.cleanup();
 });
