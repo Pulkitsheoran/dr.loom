@@ -1,10 +1,11 @@
-# P5 — G5 evidence map and closure packet (changes requested; awaiting remediation/disposition)
+# P5 — G5 evidence map and closure packet (G5 closed upon merge; private beta ceiling)
 
-Updated **2026-12-28** on `docs/p5-g5-review` (from clean `master` `06cf4b3`
-after PRs #60 `644d4d6`, #61 `dcbd669`, #62 `399f7c6`, and #64 `06cf4b3`
-merged; issue #63 closed). Advisory review
+Updated **2026-12-29** on `docs/p5-g5-disposition` (based on `master`
+`3f0c4ad` after PRs #60 `644d4d6`, #61 `dcbd669`, #62 `399f7c6`, #64
+`06cf4b3`, and #65 `3f0c4ad` merged; issue #63 closed). Prior advisory review
 [2026-12-28-p5-g5-gate-06cf4b3.md](../reviews/2026-12-28-p5-g5-gate-06cf4b3.md)
-(`G5-20261228-01-AI-01`) returned **`CHANGES REQUESTED`**.
+(`G5-20261228-01-AI-01`, on `06cf4b3`) returned `CHANGES REQUESTED`; its
+appended 2026-12-29 owner-relayed disposition is recorded separately.
 
 > **Status:** **G5 CLOSED — private beta ceiling (owner-approved 2026-12-29,
 > effective upon merge of `docs/p5-g5-disposition`).** **R-001**
@@ -58,6 +59,10 @@ merged; issue #63 closed). Advisory review
 
 ## Deferred items carried into pre-pilot / P6
 
+- Standalone binary/tarball installer packaging (**`1B`**, deferred to pre-GA;
+  private beta supports Git-checkout + `bun install --frozen-lockfile` **`1A`**).
+- Unassisted blind runbook-only fresh-operator orientation observation (**P6**;
+  current `2.5 s` walkthrough used provided step-by-step commands).
 - CLI `loom deploy propose --reason promote` and unused `confirm --artifact-root`
   cleanup (remaining **G4 R-003**).
 - `fixture:` / `synthetic: true` retirement once a non-synthetic target profile
