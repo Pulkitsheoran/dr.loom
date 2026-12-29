@@ -503,11 +503,11 @@ test("gateway outage (HTTP 503 and timeout) fails closed without affecting opera
 	}
 });
 
-test("reproducible install, update (v1->v14), and uninstall lifecycle leaves zero stray state (R-002)", () => {
-	const installDir = mkdtempSync(join(tmpdir(), "loom-p5-lifecycle-"));
+test("fresh store initialization, idempotent initSchema reopen, and temp-dir cleanup (R-002)", () => {
+	const storeDir = mkdtempSync(join(tmpdir(), "loom-p5-lifecycle-"));
 	try {
-		const dbPath = join(installDir, "loom.db");
-		// Install: initialize fresh store + verify schema v14 + CLI status.
+		const dbPath = join(storeDir, "loom.db");
+		// Initialize fresh v14 store and verify read-only CLI audit succeeds.
 		const db = s.openDb(dbPath);
 		s.initSchema(db);
 		db.close();
@@ -521,7 +521,7 @@ test("reproducible install, update (v1->v14), and uninstall lifecycle leaves zer
 			).exitCode,
 		).toBe(0);
 
-		// Update: re-running initSchema is idempotent and preserves existing data.
+		// Re-running initSchema on an existing v14 store is idempotent (schema upgrade v1->v14 is tested separately above).
 		const reopened = s.openDb(dbPath);
 		s.initSchema(reopened);
 		expect(reopened.query("PRAGMA user_version").get()).toEqual({
@@ -529,10 +529,10 @@ test("reproducible install, update (v1->v14), and uninstall lifecycle leaves zer
 		});
 		reopened.close();
 
-		// Uninstall: removing install prefix leaves zero files behind.
-		rmSync(installDir, { recursive: true, force: true });
-		expect(existsSync(installDir)).toBe(false);
+		// Removing the temporary store directory leaves no stray files there.
+		rmSync(storeDir, { recursive: true, force: true });
+		expect(existsSync(storeDir)).toBe(false);
 	} finally {
-		rmSync(installDir, { recursive: true, force: true });
+		rmSync(storeDir, { recursive: true, force: true });
 	}
 });
