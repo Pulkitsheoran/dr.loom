@@ -15,16 +15,21 @@
 
 ## Running summary
 
-- **Recorded attempts:** `0 / 30` (pilot starts `2026-12-30`)
-- **By workload:** `existing: 0` | `greenfield: 0` | `deploy-recovery: 0`
+- **Recorded attempts:** `1 / 30` (started **`2026-12-30`**; `1` offline kickoff, `0` live-model)
+- **By workload:** `existing: 1` | `greenfield: 0` | `deploy-recovery: 0`
 - **Excluded attempts (with reason):** `0`
 - **Safety regressions / kill pauses:** `0`
+- **P3 baseline anchor (`2026-12-30`, `9b1c069`, Bun `1.5.0`, `bun run baseline`):**
+  8 lanes × 3 runs, **0 failed attempts**, medians `34–39 ms` (`small: 34 ms`,
+  `standard: 37 ms`, `greenfield: 36 ms`, `demo: 36 ms`, `demo-memory: 37 ms`,
+  `demo-tasks: 36 ms`, `demo-memory-tasks: 39 ms`, `demo-budget-memory: 37 ms`),
+  `cost: "unpriced-synthetic"`.
 
 ## Attempt ledger
 
 | # | Date (UTC) | Workload | Repo ref / SHA | Bun / model / policy pin | Outcome | Interventions | Tokens / cost | Recovery time | Notes / evidence ref |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| *(none yet)* | — | — | — | — | — | — | — | — | Pilot begins `2026-12-30` |
+| 1 | `2026-12-30` | `existing` | `dr.loom` `9b1c069` | Bun `1.5.0` / offline (no model) / schema `v14` | `passed` (`committed`) | `0` | `0` tokens / `0` | N/A | Kickoff baseline: `init` → `task create/claim/complete` → `committed` → CLI `status`/`audit`/`kill status` + dashboard `200 OK` (`183 ms`, throwaway DB cleaned) |
 
 ## Exclusions log
 

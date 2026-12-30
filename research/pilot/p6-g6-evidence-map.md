@@ -1,6 +1,6 @@
 # P6 — G6 Exit & Release Candidate Evidence Map (pending pilot execution)
 
-- **Status:** `ACTIVE — PILOT NOT YET STARTED` (starts `2026-12-30`, `ADR-038`)
+- **Status:** `ACTIVE — IN PROGRESS` (started `2026-12-30`, `ADR-038`; `>= 2027-01-27` end of 4-week minimum)
 - **Supported matrix (target 1.0):** Bun `1.5.0` control plane & CI, SQLite
   forward-only `v14`, Git-checkout install (`1A`), bundle-only `systemd --user`
   staging/pilot target, loopback-only dashboard. *(Deferred past 1.0: `1B`
@@ -10,8 +10,8 @@
 
 | Criterion (`ROADMAP.md §P6`) | Required evidence | State |
 | --- | --- | --- |
-| Observation duration (≥4 active weeks) | Dated entries in [pilot-attempts.md](pilot-attempts.md) (`2026-12-30` → `>= 2027-01-27`) | **PENDING** |
-| Supervised attempts (≥30, full denominator) | Attempt ledger + exclusions + P3 baseline comparison | **PENDING** (`0 / 30`) |
+| Observation duration (≥4 active weeks) | Dated entries in [pilot-attempts.md](pilot-attempts.md) (`2026-12-30` → `>= 2027-01-27`) | **IN PROGRESS** (day 1: `2026-12-30`) |
+| Supervised attempts (≥30, full denominator) | Attempt ledger + exclusions + P3 baseline comparison (`bun run baseline` recorded `2026-12-30`, 8/8 lanes 0 failures, `34–39 ms` median) | **IN PROGRESS** (`1 / 30`, offline kickoff) |
 | 3 representative workloads | Existing change (Loom), greenfield TS/Bun utility, `systemd --user` deploy/recovery | **PENDING** |
 | Blind non-author operator drill | [operator-drill.md](operator-drill.md) (`1A` install, status/resume, backup/restore) | **PENDING** |
 | Pre-GA RC prep (`4A`) | `G4 R-003` cleanup (`--reason promote`, unused `confirm --artifact-root`) + rootfs `0cdf75fb…` Bun `1.4.4`→`1.5.0` rebuild | **PENDING** |
