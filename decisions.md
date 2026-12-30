@@ -4056,10 +4056,15 @@ to `snapshot.debian.org`.
 
 **Verification:** Trivy `0.77.0` offline scan `wp1scan10` (DB `c75e2e02…`,
 `scan10.json` `35f15824…`): 239 findings, 0 fixable (`0` added/removed/reclassified
-vs `wp1scan9`). Live `crun` `greenfield-driver.ts` (`LOOM_LAB_CGROUP_MANAGER=systemd`,
-seccomp canonical `ecae3b49…`): `failure: null`, `stopped: true`,
+vs `wp1scan9` in PR #70). Live `crun` `greenfield-driver.ts` (`LOOM_LAB_CGROUP_MANAGER=systemd`,
+seccomp canonical `ecae3b49…` — WP-1b adapted; re-qual with WP-1f minimized
+`4d3230dc…` pending): `failure: null`, `stopped: true`,
 `candidateShaOk: true`, `notesShaOk: true`, `candidateUid/Gid: 165531`.
 
-**Consequences & Tech Debt:** Docker `LOOM_LAB_IMAGE` remains on `1.4.4` (not
-running on VM during this rebuild). `CVE-2026-146838` review date `2027-01-11`
-and Decision 1 zero-fixable-CRITICAL/HIGH bar are unchanged.
+**Consequences & Tech Debt:** Because the prior `https\?` bug caused `sed` not
+to match, the `2026-12-16` `0cdf75fb…` build (`744a6ed`) pulled live
+`deb.debian.org` rather than `20251216T000000Z` (reproducing only same-day).
+Minimized seccomp `4d3230dc…` re-qualification on `30952d98…` and Docker
+`LOOM_LAB_IMAGE` alignment (currently `1.4.4`, not running on VM during this
+rebuild) remain pending. `CVE-2026-146838` review date `2027-01-11` and
+Decision 1 zero-fixable-CRITICAL/HIGH bar are unchanged.

@@ -1248,14 +1248,15 @@ Full rationale and options live in
    `20261230T000000Z`, `sed -i -E` snapshot-rewrite fix; 3/3 cross-host
    manifest match; live `crun` `greenfield-driver.ts` pass, UID/GID
    `165531:165531`, `stopped: true`, `failure: null`; seccomp canonical
-   `ecae3b49…`; old `0cdf75fb…` kept on VM for rollback; Docker
+   `ecae3b49…` *(WP-1b adapted; re-qual with WP-1f minimized `4d3230dc…`
+   pending)*; old `0cdf75fb…` kept on VM for rollback; Docker
    `LOOM_LAB_IMAGE` alignment remains pending before bumping
    `runner-access-worker.ts`/`runner-domain.ts`).
    OpenRouter free-tier fixture allowance extended to **`2027-02-05T00:00:00Z`**
    (`src/gateway.ts`, hard `cost-tokens` cap). Latest Trivy `wp1scan10` (DB
    `c75e2e02…`, `NextUpdate 2026-12-31T07:18:06Z`, `scan10.json` `35f15824…`):
-   239 findings, 0 fixable (`0` diff vs `wp1scan9`); `CVE-2026-146838` review
-   **`2027-01-11`**.
+   239 findings, 0 fixable (`0` diff vs `wp1scan9` in PR #70); `CVE-2026-146838`
+   review **`2027-01-11`**.
 3. **Architecture and file manifest.**
    - `src/gateway.ts` — extend `GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT` to
      `2027-02-05T00:00:00Z`.
