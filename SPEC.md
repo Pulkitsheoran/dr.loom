@@ -1242,12 +1242,20 @@ Full rationale and options live in
    **non-author blind runbook drill** (`1A` install, status/resume, restore).
    Zero production traffic, customer data, PII, or secrets permitted.
 2. **Environment and upstream.** Control plane & CI: Bun `1.5.0`, SQLite
-   schema `v14`, MIT, zero runtime deps, Git-checkout install (`1A`). Rootfs
-   `0cdf75fb…`: Bun `1.4.4` (rebuild/alignment folded into RC prep).
+   schema `v14`, MIT, zero runtime deps, Git-checkout install (`1A`). Direct
+   worker rootfs rebuilt **`2026-12-30`** to **`30952d98…`** (Bun `1.5.0`
+   `323303f7…`, `debian:12-slim` `sha256:89752e4ca018…`, snapshot
+   `20261230T000000Z`, `sed -i -E` snapshot-rewrite fix; 3/3 cross-host
+   manifest match; live `crun` `greenfield-driver.ts` pass, UID/GID
+   `165531:165531`, `stopped: true`, `failure: null`; seccomp canonical
+   `ecae3b49…`; old `0cdf75fb…` kept on VM for rollback; Docker
+   `LOOM_LAB_IMAGE` alignment remains pending before bumping
+   `runner-access-worker.ts`/`runner-domain.ts`).
    OpenRouter free-tier fixture allowance extended to **`2027-02-05T00:00:00Z`**
-   (`src/gateway.ts`, hard `cost-tokens` cap). Latest Trivy `wp1scan8` DB
-   `bfbb0142…` (`NextUpdate 2026-12-30T07:14:17Z`, 231 findings, 0 fixable);
-   `CVE-2026-146838` review **`2027-01-11`**.
+   (`src/gateway.ts`, hard `cost-tokens` cap). Latest Trivy `wp1scan10` (DB
+   `c75e2e02…`, `NextUpdate 2026-12-31T07:18:06Z`, `scan10.json` `35f15824…`):
+   239 findings, 0 fixable (`0` diff vs `wp1scan9`); `CVE-2026-146838` review
+   **`2027-01-11`**.
 3. **Architecture and file manifest.**
    - `src/gateway.ts` — extend `GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT` to
      `2027-02-05T00:00:00Z`.
