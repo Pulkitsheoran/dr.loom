@@ -11,8 +11,8 @@
 | Criterion (`ROADMAP.md §P6`) | Required evidence | State |
 | --- | --- | --- |
 | Observation duration (≥4 active weeks) | Dated entries in [pilot-attempts.md](pilot-attempts.md) (`2026-12-30` → `>= 2027-01-27`) | **IN PROGRESS** (day 1: `2026-12-30`) |
-| Supervised attempts (≥30, full denominator) | Attempt ledger + exclusions + P3 baseline comparison (`bun run baseline` recorded `2026-12-30`, 8/8 lanes 0 failures, `34–39 ms` median) | **IN PROGRESS** (`2 / 30`: `1` offline, `1` live OpenRouter) |
-| 3 representative workloads | Existing change (Loom), greenfield TS/Bun utility, `systemd --user` deploy/recovery | **PENDING** |
+| Supervised attempts (≥30, full denominator) | Attempt ledger + exclusions + P3 baseline comparison (`bun run baseline` recorded `2026-12-30`, 8/8 lanes 0 failures, `34–39 ms` median) | **IN PROGRESS** (`3 / 30`: `2` offline, `1` live OpenRouter) |
+| 3 representative workloads | Existing change (Loom), greenfield TS/Bun utility, `systemd --user` deploy/recovery | **IN PROGRESS** (`2 / 3`: `existing`, `greenfield`) |
 | Blind non-author operator drill | [operator-drill.md](operator-drill.md) (`1A` install, status/resume, backup/restore) | **PENDING** |
 | Pre-GA RC prep (`4A`) | `G4 R-003` cleanup (`--reason promote`, unused `confirm --artifact-root`) + rootfs `0cdf75fb…` Bun `1.4.4`→`1.5.0` rebuild | **PENDING** |
 | Mandatory deterministic, integration, deploy & golden suites green on RC | Fresh CI + coverage (`>= 97.13% / 93.93%`) + `drill` + `p4-deploy-golden` + live staging deploy | **PENDING** |
