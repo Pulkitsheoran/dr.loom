@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Reproducible direct-domain rootfs builder (WP-1h).
-// Pins: debian:12-slim amd64 manifest digest + verified Bun 1.4.4 binary
+// Pins: debian:12-slim amd64 manifest digest + verified Bun 1.5.0 binary
 // SHA-256. Fails closed on any drift. Outputs a stripped rootfs + manifest.
 import { createHash } from "node:crypto";
 import {
@@ -21,14 +21,14 @@ import { join } from "node:path";
 import { directRootfsManifest } from "../src/runner-direct.ts";
 
 const DEBIAN_DIGEST =
-	"sha256:311f7a192fd9a92b165a86b32fa3aae9005b11849bfb1db2d4fd784559ee464f";
+	"sha256:89752e4ca018819124905ecbc6990f385c0e2aab3b7cf7ccb104d7ad3fc5ab5b";
 const BUN_SHA256 =
-	"10702245766b225e70bbf6235fd6b47214fd94b4760d00ffaed8ab0df57ac235";
+	"323303f7f3d43ff465f76d452a6a3a4a95c1493f76a4441b3f819f9a4e197f63";
 // Pinned Debian snapshot for the in-chroot apt upgrade: freezing the
 // archive timestamp makes package versions (and the CA bundle from
 // the ca-certificates package) reproducible across hosts and time.
 // Bumping this timestamp is a deliberate re-pin (new rootfs manifest).
-const APT_SNAPSHOT_TS = "20251216T000000Z";
+const APT_SNAPSHOT_TS = "20261230T000000Z";
 const HUB_TAG_URL =
 	"https://hub.docker.com/v2/repositories/library/debian/tags/12-slim";
 const TOKEN_URL =
