@@ -1245,8 +1245,12 @@ Full rationale and options live in
    schema `v14`, MIT, zero runtime deps, Git-checkout install (`1A`). Rootfs
    `0cdf75fb…`: Bun `1.4.4` (rebuild/alignment folded into RC prep).
    OpenRouter free-tier fixture allowance extended to **`2027-02-05T00:00:00Z`**
-   (`src/gateway.ts`, hard `cost-tokens` cap). Latest Trivy `wp1scan8` DB
-   `bfbb0142…` (`NextUpdate 2026-12-30T07:14:17Z`, 231 findings, 0 fixable);
+   (`src/gateway.ts`, hard `cost-tokens` cap). Latest Trivy `wp1scan9` DB
+   `c75e2e02…` (`NextUpdate 2026-12-31T07:18:06Z`, `scan9.json` `799d35e6…`,
+   239 findings, 0 fixable: `CRITICAL: 1, HIGH: 11, MEDIUM: 108, LOW: 99,
+   UNKNOWN: 20`; `+8` unfixed `UNKNOWN` in `libssl3`/`openssl`
+   `3.0.22-1~deb12u2`, `CVE-2026-72896`, `CVE-2026-107495`,
+   `CVE-2026-133887`, `CVE-2026-136763`; `0` removed, `0` reclassified);
    `CVE-2026-146838` review **`2027-01-11`**.
 3. **Architecture and file manifest.**
    - `src/gateway.ts` — extend `GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT` to
