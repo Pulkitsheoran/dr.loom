@@ -148,6 +148,15 @@ test("happy path applies through the outbox, settles once, and delivers the arti
 		expect(delivered.get("call-1")).toBe('{"echo":"ok"}');
 		expect(s.getBudget(db, "r1", "cost-tokens")?.used).toBe(40);
 		expect(s.listUnresolvedOutbox(db, { runId: "r1" })).toHaveLength(0);
+		expect(s.listOpenActions(db, { runId: "r1" })).toHaveLength(0);
+		s.engageKill(db, {
+			scope: "run:r1",
+			actor: "human:op",
+			reason: "post-gateway reset check",
+			evidenceRef: "trace:kill:gw-ch-1",
+			synthetic: true,
+		});
+		expect(s.prepareKillReset(db, { scope: "run:r1" }).blocked).toBe(false);
 	} finally {
 		db.close();
 	}
@@ -308,6 +317,8 @@ test("unresolved intent fences new calls before action or intent creation", asyn
 			expect(result.reason).toBe("unresolved-intent");
 		expect(calls()).toBe(1);
 		expect(s.listUnresolvedOutbox(db, { runId: "r1" })).toHaveLength(1);
+		expect(s.listOpenActions(db, { runId: "r1" })).toHaveLength(1);
+		expect(s.listOpenActions(db, { runId: "r1" })[0]?.decision).toBe("allowed");
 		expect(s.getBudget(db, "r1", "cost-tokens")?.used).toBe(40);
 	} finally {
 		db.close();
