@@ -14,7 +14,7 @@
 | Supervised attempts (≥30, full denominator) | Attempt ledger + exclusions + P3 baseline comparison | **PENDING** (`0 / 30`) |
 | 3 representative workloads | Existing change (Loom), greenfield TS/Bun utility, `systemd --user` deploy/recovery | **PENDING** |
 | Blind non-author operator drill | [operator-drill.md](operator-drill.md) (`1A` install, status/resume, backup/restore) | **PENDING** |
-| Pre-GA RC prep (`4A`) | `G4 R-003` cleanup (`--reason promote`, unused `confirm --artifact-root`) + rootfs `0cdf75fb…` Bun `1.4.4`→`1.5.0` rebuild | **PENDING** |
+| Pre-GA RC prep (`4A`) | `G4 R-003` cleanup (`--reason promote`, unused `confirm --artifact-root`) done (PR #68 `9b1c069`); direct rootfs rebuilt to `30952d98…` (`Bun 1.5.0`, `ADR-039`; minimized seccomp `4d3230dc…` re-qual & Docker `LOOM_LAB_IMAGE` alignment pending) | **IN PROGRESS** |
 | Mandatory deterministic, integration, deploy & golden suites green on RC | Fresh CI + coverage (`>= 97.13% / 93.93%`) + `drill` + `p4-deploy-golden` + live staging deploy | **PENDING** |
 | Zero open Critical/High security, data-loss, false-completion, or control failures | `bun audit` + `gitleaks` (`dir`+`git`) + fresh Trivy scan + defect register | **PENDING** |
 | Independent boundary review & sign-off | `ishan-reviewer` report + Ishan disposition + product-owner & operator sign-off | **PENDING** |
@@ -24,6 +24,6 @@
 
 | Item | Date / trigger | Action |
 | --- | --- | --- |
-| Trivy `0.77.0` DB `bfbb0142…` | **`2026-12-30T07:14:17Z`** | Refresh daily / before `NextUpdate` into `wp1scan<N>` |
+| Trivy `0.77.0` DB `c75e2e02…` | **`2026-12-31T07:18:06Z`** | `wp1scan10` (`scan10.json` `35f15824…`, 239 findings, 0 fixable on `30952d98…`); refresh daily / before `NextUpdate` into `wp1scan<N>` |
 | Named HIGH CVE exception (`CVE-2026-146838`) | **`2027-01-11`** | Re-evaluate unfixed `libc-bin`/`libc6` exceptions |
 | OpenRouter fixture allowance | **`2027-02-05T00:00:00Z`** | Extend or retire before expiry (`ADR-038`) |
