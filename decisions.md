@@ -4015,3 +4015,41 @@ paid-billing authority**. `GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT` extended from
 `2027-01-08T00:00:00Z` to `2027-02-05T00:00:00Z` (`src/gateway.ts`). Any safety
 regression pauses pilot admission via `loom kill engage`. Owner: project
 owner / Ishan Singh (blind drill + RC/G6 sign-off).
+
+## [ADR-039] - 2026-12-30 (Direct-domain rootfs rebuild to Bun 1.5.0)
+
+**Title:** Rebuild and re-pin the direct-domain `crun` worker rootfs to Bun
+`1.5.0` (`30952d98…`), superseding `0cdf75fb…`.
+
+**Status:** Accepted — executed under `ADR-038` (`4A`) RC prep.
+
+**Context & Problem Statement:** Control plane and CI run Bun `1.5.0`, while
+the direct `crun` worker rootfs (`0cdf75fb…`) stayed on Bun `1.4.4` and the
+`debian:12-slim` amd64 digest moved to `sha256:89752e4ca018…`. During rebuild,
+`scripts/build-direct-rootfs.ts` also revealed a single-escaped `https\?` regex
+bug in its template literal that caused `sed` to skip rewriting `deb.debian.org`
+to `snapshot.debian.org`.
+
+**Decision & Rationale:**
+1. Fix `sed` rewrite in `scripts/build-direct-rootfs.ts` (`sed -i -E`, proper
+   escaping, skip comment lines, fail closed if any non-snapshot Debian URL
+   remains).
+2. Re-pin `DEBIAN_DIGEST` (`sha256:89752e4ca018…`), `APT_SNAPSHOT_TS`
+   (`20261230T000000Z`), and `BUN_SHA256` (`323303f7f3d4…`, matching official
+   `bun-v1.5.0` `bun-linux-x64.zip` `a88270d4…`).
+3. Verify manifest `30952d987282c94444905a946cfb5635b6fa04ddfb65d5c0dbe959a1a787e321`
+   across two host builds and the staging VM (`/mnt/loom-data/loom-lab/wp1h-bun150/rootfs`).
+4. Preserve old rootfs `0cdf75fb…` (`/mnt/loom-data/loom-lab/wp1h/rootfs`) for
+   instant rollback. Keep `tests/fixtures/runner-access-worker.ts` and
+   `tests/evals/runner-domain.ts` at `1.4.4` until the Docker `LOOM_LAB_IMAGE`
+   is separately rebuilt and verified.
+
+**Verification:** Trivy `0.77.0` offline scan `wp1scan10` (DB `c75e2e02…`,
+`scan10.json` `35f15824…`): 239 findings, 0 fixable (`0` added/removed/reclassified
+vs `wp1scan9`). Live `crun` `greenfield-driver.ts` (`LOOM_LAB_CGROUP_MANAGER=systemd`,
+seccomp canonical `ecae3b49…`): `failure: null`, `stopped: true`,
+`candidateShaOk: true`, `notesShaOk: true`, `candidateUid/Gid: 165531`.
+
+**Consequences & Tech Debt:** Docker `LOOM_LAB_IMAGE` remains on `1.4.4` (not
+running on VM during this rebuild). `CVE-2026-146838` review date `2027-01-11`
+and Decision 1 zero-fixable-CRITICAL/HIGH bar are unchanged.
