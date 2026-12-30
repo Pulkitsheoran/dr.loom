@@ -1,4 +1,4 @@
-# P6 — G6 Exit & Release Candidate Evidence Map (pending pilot execution)
+# P6 — G6 Exit & Release Candidate Evidence Map (in progress)
 
 - **Status:** `ACTIVE — IN PROGRESS` (started `2026-12-30`, `ADR-038`; `>= 2027-01-27` end of 4-week minimum)
 - **Supported matrix (target 1.0):** Bun `1.5.0` control plane & CI, SQLite
