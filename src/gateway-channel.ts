@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+	finishGatewayActionIfPending,
 	GATEWAY_REQUEST_MAX_BYTES,
 	type GatewayAllowlistEntry,
 	type GatewayCallResult,
@@ -366,6 +367,16 @@ export function createGatewayChannel(deps: GatewayChannelDeps) {
 			await relayBatch(deps.db, deps.ctx, policy, adapter);
 			const row = getOutbox(deps.db, intentId);
 			const result = callLog.get(frame.callId);
+			if (row?.state === "applied") {
+				finishGatewayActionIfPending(deps.db, {
+					runId: deps.ctx.runId,
+					threadId: deps.ctx.threadId,
+					actionId,
+					actor: deps.supervisorActor,
+					outcome: "completed",
+					evidenceRef: `trace:gateway-call:${frame.callId}`,
+				});
+			}
 			if (row?.state !== "applied" || !result)
 				return {
 					version: 1,
