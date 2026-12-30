@@ -170,7 +170,11 @@ mount -t devpts devpts "$ROOT/dev/pts" || true
 cp -L /etc/resolv.conf "$ROOT/etc/resolv.conf" || true
 for f in "$ROOT"/etc/apt/sources.list "$ROOT"/etc/apt/sources.list.d/*.sources; do
   [ -f "$f" ] || continue
-  sed -i -e "s|https\?://deb.debian.org/debian|http://snapshot.debian.org/archive/debian/${APT_SNAPSHOT_TS}|g" -e "s|https\?://security.debian.org/debian-security|http://snapshot.debian.org/archive/debian-security/${APT_SNAPSHOT_TS}|g" "$f"
+  sed -i -E '/^[[:space:]]*#/!{s|https?://deb\\.debian\\.org/debian-security|http://snapshot.debian.org/archive/debian-security/${APT_SNAPSHOT_TS}|g; s|https?://security\\.debian\\.org/debian-security|http://snapshot.debian.org/archive/debian-security/${APT_SNAPSHOT_TS}|g; s|https?://deb\\.debian\\.org/debian|http://snapshot.debian.org/archive/debian/${APT_SNAPSHOT_TS}|g}' "$f"
+  if grep -vE '^[[:space:]]*#' "$f" | grep -qE 'https?://(deb|security)\\.debian\\.org/'; then
+    echo "snapshot rewrite failed for $f" >&2
+    exit 1
+  fi
 done
 aptget() {
   chroot "$ROOT" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive HOME=/root /usr/bin/apt-get -o APT::Sandbox::User=root -o Acquire::Check-Valid-Until=false "$@"
