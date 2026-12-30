@@ -11,7 +11,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSystemdDeployAdapter } from "../src/deploy-systemd.ts";
+import {
+	createSystemdDeployAdapter,
+	createSystemdInspectAdapter,
+} from "../src/deploy-systemd.ts";
 import * as s from "../src/index.ts";
 
 function makeDir(prefix: string, files: Record<string, string> = {}) {
@@ -1303,6 +1306,29 @@ test("R-005: defaultProbe cancels response body to avoid connection leaks", asyn
 		expect(cancelled).toBe(true);
 	} finally {
 		fetchSpy.mockRestore();
+		f.cleanup();
+	}
+});
+
+test("createSystemdInspectAdapter validates store binding and handles missing current symlink without artifactRoot", async () => {
+	const f = makeFixture();
+	try {
+		const inspector = createSystemdInspectAdapter({
+			targetStore: "store:staging",
+			targetDir: f.targetDir,
+			serviceName: "loom-staging.service",
+			probe: async () => true,
+			runCommand: f.runCommand,
+		});
+		await expect(inspector.inspect("store:wrong")).rejects.toThrow(
+			"Target store does not match systemd adapter binding",
+		);
+		// Missing current symlink returns unhealthy with null hash.
+		expect(await inspector.inspect("store:staging")).toEqual({
+			healthy: false,
+			manifestSha256: null,
+		});
+	} finally {
 		f.cleanup();
 	}
 });

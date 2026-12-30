@@ -125,6 +125,11 @@ async function defaultProbe(url: string, timeoutMs: number): Promise<boolean> {
 	}
 }
 
+function assertTargetStore(expected: string, actual: string): void {
+	if (actual !== expected)
+		throw new Error("Target store does not match systemd adapter binding");
+}
+
 export function createSystemdInspectAdapter(
 	options: SystemdInspectAdapterOptions,
 ): Pick<DeployTargetAdapter, "inspect"> {
@@ -151,14 +156,9 @@ export function createSystemdInspectAdapter(
 	const releasesDir = join(targetDir, "releases");
 	const currentLink = join(targetDir, "current");
 
-	const assertStore = (targetStore: string): void => {
-		if (targetStore !== options.targetStore)
-			throw new Error("Target store does not match systemd adapter binding");
-	};
-
 	return {
 		inspect: async (targetStore: string): Promise<DeployTargetInspection> => {
-			assertStore(targetStore);
+			assertTargetStore(options.targetStore, targetStore);
 			let st: ReturnType<typeof lstatSync>;
 			try {
 				st = lstatSync(currentLink);
@@ -219,11 +219,6 @@ export function createSystemdDeployAdapter(
 	const runCommand = options.runCommand ?? defaultRunCommand;
 	const releasesDir = join(targetDir, "releases");
 	const currentLink = join(targetDir, "current");
-
-	const assertStore = (targetStore: string): void => {
-		if (targetStore !== options.targetStore)
-			throw new Error("Target store does not match systemd adapter binding");
-	};
 
 	const ensureReleasesDir = (): string => {
 		try {
@@ -304,7 +299,7 @@ export function createSystemdDeployAdapter(
 
 	return {
 		applyStep: async (step: DeployTargetStep) => {
-			assertStore(step.targetStore);
+			assertTargetStore(options.targetStore, step.targetStore);
 			if (step.stepId !== "bundle")
 				throw new Error("Systemd adapter supports bundle step only");
 			const sha = assertPinnedArtifactHash(step.manifestSha256);

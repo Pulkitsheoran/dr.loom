@@ -1328,10 +1328,10 @@ enabled `--reason promote` on `loom deploy propose` and removed unused
 Verified on Bun `1.5.0`:
 - `bun run fmt && bun run lint` (80 files, Biome), `bun run check`,
   `git diff --check` — exit 0.
-- `bun test --coverage` — exit 0, **356 pass / 0 fail / 4048 expect()**
-  across 26 files (**`97.13%` funcs / `93.91%` lines**; `src/deploy-systemd.ts`
-  `100.00% / 97.95%`; `-0.02 pp` rounding note from extracting
-  `createSystemdInspectAdapter`).
+- `bun test --coverage` — exit 0, **357 pass / 0 fail / 4050 expect()**
+  across 26 files (**`97.13%` funcs / `93.94%` lines**; `src/deploy-systemd.ts`
+  **`100.00%` / `98.34%`** after extracting `assertTargetStore` and adding a
+  targeted `createSystemdInspectAdapter` test — above the `93.93%` floor).
 - `bun run drill`, `p4-deploy-golden.ts`, ungated `p4-staging-deploy.ts`
   (`skipped: true`), and `gitleaks 8.30.1` (`dir` `7.83 MB` + `git` `463
   commits`, `4.53 MB`) — exit 0, 0 leaks.
