@@ -1279,6 +1279,63 @@ Full rationale and options live in
    `dir`+`git`, fresh Trivy), release notes/support matrix, independent
    boundary review, and owner + operator sign-off.
 
+### P6 RC-prep Slice 1 — G4 R-003 CLI cleanup (active)
+
+1. **Objective and scope.** Close the remaining **G4 R-003** items folded into
+   P6 RC prep (`ADR-038`, `4A`): allow `--reason promote` in `loom deploy
+   propose` and remove the unused `--artifact-root` flag from `loom deploy
+   confirm` without weakening `createSystemdDeployAdapter`'s required
+   `artifactRoot` check for `execute`.
+2. **Environment and upstream.** Branch `feat/p6-rc-prep-r003` from `master`
+   `1b865fa` (PR #67 merged); Bun `1.5.0`; coverage baseline **355 pass / 0 fail
+   / 4042 expect()** (**`97.13%` funcs / `93.93%` lines**).
+3. **Architecture and file manifest.**
+   - `src/deploy-systemd.ts` — extract `SystemdInspectAdapterOptions` /
+     `createSystemdInspectAdapter` sharing the existing `inspect` helper while
+     keeping `artifactRoot` strictly required on `createSystemdDeployAdapter`.
+   - `src/index.ts` — export `SystemdInspectAdapterOptions` and
+     `createSystemdInspectAdapter`.
+   - `src/cli.ts` — allow `--reason promote` on `deploy propose` (existing
+     `proposeDeploy` enforces `prod` + confirmed matching staging link); drop
+     unused `artifact-root` from `deploy confirm` allowlist and use
+     `createSystemdInspectAdapter`; update usage string.
+   - `tests/deploy-cli.test.ts` — red-before-green tests for `--reason promote`
+     and `confirm` without `--artifact-root` (plus rejecting `--artifact-root`
+     on `confirm`).
+   - `docs/runbooks.md` — sync `deploy confirm` / `propose` commands and §6.
+4. **Test matrix.** `propose --reason promote` succeeds for `prod` linked to a
+   confirmed matching staging chain and rejects missing link / staging env via
+   `proposeDeploy`; `confirm` succeeds without `--artifact-root` and rejects
+   unexpected `--artifact-root`; `execute` still requires `--artifact-root`.
+5. **Security and observability.** No weakening of `execute` /
+   `createSystemdDeployAdapter` containment; `proposeDeploy` enforces staging
+   confirmation & environment separation; safe-error handling unchanged.
+6. **Blast radius and rollback.** Narrow CLI + inspect-adapter helper change;
+   `createSystemdDeployAdapter` signature unchanged; reverts cleanly.
+7. **Definition of done.** Spec-first commit, red-before-green tests,
+   `bun run fmt && bun run lint`, `bun run check`, `bun test --coverage`
+   (>= `97.13%` funcs / `93.93%` lines), `bun run drill`,
+   `p4-deploy-golden.ts`, ungated `p4-staging-deploy.ts`, `bun audit`,
+   `gitleaks` (`dir` + `git`), `git diff --check`, >=5 atomic Conventional
+   Commits.
+
+**P6 RC-prep Slice 1 implementation record (2026-12-29, `feat/p6-rc-prep-r003`):**
+added `createSystemdInspectAdapter` (`src/deploy-systemd.ts`, exported in
+`src/index.ts`) keeping `artifactRoot` required on `createSystemdDeployAdapter`,
+enabled `--reason promote` on `loom deploy propose` and removed unused
+`--artifact-root` from `loom deploy confirm` (`src/cli.ts`), updated
+`tests/deploy-cli.test.ts` (red-before-green) and `docs/runbooks.md`.
+Verified on Bun `1.5.0`:
+- `bun run fmt && bun run lint` (80 files, Biome), `bun run check`,
+  `git diff --check` — exit 0.
+- `bun test --coverage` — exit 0, **357 pass / 0 fail / 4050 expect()**
+  across 26 files (**`97.13%` funcs / `93.94%` lines**; `src/deploy-systemd.ts`
+  **`100.00%` / `98.34%`** after extracting `assertTargetStore` and adding a
+  targeted `createSystemdInspectAdapter` test — above the `93.93%` floor).
+- `bun run drill`, `p4-deploy-golden.ts`, ungated `p4-staging-deploy.ts`
+  (`skipped: true`), and `gitleaks 8.30.1` (`dir` `7.83 MB` + `git` `463
+  commits`, `4.53 MB`) — exit 0, 0 leaks.
+
 ### P3 / G3 preparation — draft, awaiting activation
 
 1. **Objective and scope.** PR #8 merged at

@@ -363,8 +363,6 @@ test("loom deploy drives propose -> verify -> authorize -> execute(unknown) -> r
 			"store:staging",
 			"--target-dir",
 			f.targetDir,
-			"--artifact-root",
-			f.artifactRoot,
 			"--service",
 			"loom-nonexistent-cli-unit.service",
 			"--health-url",
@@ -409,8 +407,6 @@ test("loom deploy drives propose -> verify -> authorize -> execute(unknown) -> r
 			"store:staging",
 			"--target-dir",
 			f.targetDir,
-			"--artifact-root",
-			f.artifactRoot,
 			"--service",
 			"loom-nonexistent-cli-unit.service",
 			"--health-url",
@@ -649,8 +645,6 @@ test("loom deploy validates flags, rejects digest mismatch and missing chains, a
 			"store:wrong",
 			"--target-dir",
 			f.targetDir,
-			"--artifact-root",
-			f.artifactRoot,
 			"--service",
 			"loom-nonexistent-cli-unit.service",
 			"--health-url",
@@ -839,6 +833,208 @@ test("loom deploy surfaces safe R-003 refusal diagnostics without leaking host p
 			"Production self-authorization is forbidden",
 		);
 		expect(selfAuth.stderr).not.toContain(f.root);
+	} finally {
+		f.cleanup();
+	}
+}, 15_000);
+
+test("G4 R-003: propose accepts --reason promote and confirm omits --artifact-root", async () => {
+	const f = makeFixture();
+	const stageId = "00000000-0000-4000-8000-000000004301";
+	const promoteId = "00000000-0000-4000-8000-000000004302";
+	const prodCtx = [
+		"--db",
+		f.dbPath,
+		"--run",
+		"deploy-cli-run",
+		"--thread",
+		"prod",
+		"--workspace",
+		"/fixture/deploy-cli-prod",
+		"--owner",
+		"supervisor",
+		"--epoch",
+		"1",
+	];
+	try {
+		const db = s.openExistingDb(f.dbPath);
+		const now = Date.now();
+		s.acquireWorkspaceLease(db, {
+			runId: "deploy-cli-run",
+			workspace: "/fixture/deploy-cli-prod",
+			owner: "supervisor",
+			ttlMs: 120_000,
+			nowMs: now,
+		});
+		s.createGrant(db, {
+			grantId: "g-staging-r003-2",
+			runId: "deploy-cli-run",
+			threadId: "main",
+			tool: "deploy:staging",
+			pattern: "*",
+			expiresAt: now + 120_000,
+			actor: "human:admin",
+			evidenceRef: "approval:g-staging-r003-2",
+		});
+		s.createGrant(db, {
+			grantId: "g-prod-r003-2",
+			runId: "deploy-cli-run",
+			threadId: "prod",
+			tool: "deploy:prod",
+			pattern: "*",
+			expiresAt: now + 120_000,
+			actor: "human:admin",
+			evidenceRef: "approval:g-prod-r003-2",
+		});
+		// Seed a confirmed staging chain via library so promote can link to it.
+		const ctx: s.WriteContext = {
+			runId: "deploy-cli-run",
+			threadId: "main",
+			workspace: "/fixture/deploy-cli",
+			owner: "supervisor",
+			epoch: 1,
+			nowMs: now,
+		};
+		const manifest = s.buildDeployManifest(f.v1Dir);
+		s.proposeDeploy(db, ctx, {
+			actionId: stageId,
+			environment: "staging",
+			manifest,
+			targetStore: "store:staging",
+			reason: "deploy",
+			why: "stage before promote",
+			actor: "human:dev",
+		});
+		s.verifyDeploy(db, ctx, {
+			actionId: stageId,
+			actor: "system:verifier",
+			artifactDir: f.v1Dir,
+			evidenceRef: "trace:verify:4301",
+		});
+		s.authorizeDeploy(db, ctx, {
+			actionId: stageId,
+			actor: "human:lead",
+			evidenceRef: "approval:4301",
+		});
+		const adapter: s.DeployTargetAdapter = {
+			applyStep: async () => ({
+				outcome: "applied",
+				receiptRef: "trace:apply:4301",
+			}),
+			inspect: async () => ({
+				healthy: true,
+				manifestSha256: manifest.manifestSha256,
+			}),
+		};
+		await s.executeDeploy(db, ctx, { actionId: stageId }, adapter, {
+			defaultEffect: "deny",
+			rules: [
+				{
+					scope: "global",
+					tool: "fixture:deploy.step",
+					pattern: "*",
+					effect: "allow",
+				},
+			],
+			deadlineMs: now + 60_000,
+			authority: { kind: "root" },
+		});
+		await s.confirmDeploy(
+			db,
+			ctx,
+			{
+				actionId: stageId,
+				actor: "system:health",
+				evidenceRef: "trace:health:4301",
+			},
+			adapter,
+		);
+		db.close();
+
+		// promote without --linked-action rejects safely via proposeDeploy.
+		const unlinked = runCli([
+			"deploy",
+			"propose",
+			...prodCtx,
+			"--action",
+			promoteId,
+			"--env",
+			"prod",
+			"--artifact-dir",
+			f.v1Dir,
+			"--target-store",
+			"store:prod",
+			"--reason",
+			"promote",
+			"--why",
+			"missing link",
+			"--actor",
+			"human:proposer",
+			"--json",
+		]);
+		expect(unlinked.exitCode).toBe(1);
+		expect(JSON.parse(unlinked.stderr).reason).not.toMatch(
+			/must be deploy or rollback/,
+		);
+
+		// promote linked to the confirmed staging chain succeeds.
+		const promoted = runCli([
+			"deploy",
+			"propose",
+			...prodCtx,
+			"--action",
+			promoteId,
+			"--env",
+			"prod",
+			"--artifact-dir",
+			f.v1Dir,
+			"--target-store",
+			"store:prod",
+			"--reason",
+			"promote",
+			"--linked-action",
+			stageId,
+			"--why",
+			"promote confirmed staging",
+			"--actor",
+			"human:proposer",
+			"--json",
+		]);
+		expect(promoted.exitCode).toBe(0);
+		expect(JSON.parse(promoted.stdout)).toMatchObject({
+			actionId: promoteId,
+			environment: "prod",
+			reason: "promote",
+			linkedActionId: stageId,
+		});
+
+		// confirm rejects unexpected --artifact-root flag.
+		const extraFlag = runCli([
+			"deploy",
+			"confirm",
+			...f.ctxArgs,
+			"--action",
+			stageId,
+			"--target-store",
+			"store:staging",
+			"--target-dir",
+			f.targetDir,
+			"--artifact-root",
+			f.artifactRoot,
+			"--service",
+			"loom-nonexistent-cli-unit.service",
+			"--health-url",
+			"http://127.0.0.1:9999/health",
+			"--actor",
+			"system:health",
+			"--evidence",
+			"trace:health:4301",
+			"--json",
+		]);
+		expect(extraFlag.exitCode).toBe(1);
+		expect(JSON.parse(extraFlag.stderr).reason).toMatch(
+			/--artifact-root is not valid/,
+		);
 	} finally {
 		f.cleanup();
 	}
