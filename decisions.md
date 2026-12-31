@@ -4025,3 +4025,52 @@ manifest `0cdf75fb…`: 239 findings (`CRITICAL: 1, HIGH: 11, MEDIUM: 108, LOW:
 `3.0.22-1~deb12u2`: `CVE-2026-72896`, `CVE-2026-107495`, `CVE-2026-133887`,
 `CVE-2026-136763`; `0` removed, `0` reclassified vs `wp1scan8`). Decision 1
 bar still passes; `CVE-2026-146838` review date `2027-01-11` unchanged.
+
+## [ADR-039] - 2026-12-30 (Direct-domain rootfs rebuild to Bun 1.5.0)
+
+**Title:** Rebuild and re-pin the direct-domain `crun` worker rootfs to Bun
+`1.5.0` (`30952d98…`), superseding `0cdf75fb…`.
+
+**Status:** Accepted — executed under `ADR-038` (`4A`) RC prep.
+
+**Context & Problem Statement:** Control plane and CI run Bun `1.5.0`, while
+the direct `crun` worker rootfs (`0cdf75fb…`) stayed on Bun `1.4.4` and the
+`debian:12-slim` amd64 digest moved to `sha256:89752e4ca018…`. During rebuild,
+`scripts/build-direct-rootfs.ts` also revealed a single-escaped `https\?` regex
+bug in its template literal that caused `sed` to skip rewriting `deb.debian.org`
+to `snapshot.debian.org`.
+
+**Decision & Rationale:**
+1. Fix `sed` rewrite in `scripts/build-direct-rootfs.ts` (`sed -i -E`, proper
+   escaping, skip comment lines, fail closed if any non-snapshot Debian URL
+   remains).
+2. Re-pin `DEBIAN_DIGEST` (`sha256:89752e4ca018819124905ecbc6990f385c0e2aab3b7cf7ccb104d7ad3fc5ab5b`),
+   `APT_SNAPSHOT_TS` (`20261230T000000Z`), and `BUN_SHA256`
+   (`323303f7f3d43ff465f76d452a6a3a4a95c1493f76a4441b3f819f9a4e197f63`, matching
+   official `bun-v1.5.0` `bun-linux-x64.zip`
+   `a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e`).
+3. Verify manifest `30952d987282c94444905a946cfb5635b6fa04ddfb65d5c0dbe959a1a787e321`
+   across two host builds and the staging VM (`/mnt/loom-data/loom-lab/wp1h-bun150/rootfs`).
+4. Preserve old rootfs `0cdf75fb…` (`/mnt/loom-data/loom-lab/wp1h/rootfs`) for
+   instant rollback. Keep `tests/fixtures/runner-access-worker.ts` and
+   `tests/evals/runner-domain.ts` at `1.4.4` until the Docker `LOOM_LAB_IMAGE`
+   is separately rebuilt and verified.
+
+**Verification:** Trivy `0.77.0` offline scan `wp1scan10` (DB
+`c75e2e029219c485155279b0aaa13a5056faaafc23a1349d1429d949f1337a22`,
+`scan10.json` `35f15824458acbf99eabe5e264587ede38fa5309cf294d7a51f489cbfc1cc1de`):
+239 findings (`CRITICAL: 1, HIGH: 11, MEDIUM: 108, LOW: 99, UNKNOWN: 20`),
+0 fixable (`0` added/removed/reclassified vs `wp1scan9` in PR #70). Live `crun`
+`greenfield-driver.ts` (`LOOM_LAB_CGROUP_MANAGER=systemd`, seccomp canonical
+`ecae3b49b7034094d4f937d0e82bfe1bfa54d97856cc851d858b5736c009124b` — WP-1b
+adapted; re-qual with WP-1f minimized `4d3230dc…` pending): `failure: null`,
+`stopped: true`, `candidateShaOk: true`, `notesShaOk: true`,
+`candidateUid/Gid: 165531`.
+
+**Consequences & Tech Debt:** Because the prior `https\?` bug caused `sed` not
+to match, the `2026-12-16` `0cdf75fb…` build (`744a6ed`) pulled live
+`deb.debian.org` rather than `20251216T000000Z` (reproducing only same-day).
+Minimized seccomp `4d3230dc…` re-qualification on `30952d98…` and Docker
+`LOOM_LAB_IMAGE` alignment (currently `1.4.4`, not running on VM during this
+rebuild) remain pending. `CVE-2026-146838` review date `2027-01-11` and
+Decision 1 zero-fixable-CRITICAL/HIGH bar are unchanged.

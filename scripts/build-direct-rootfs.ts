@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Reproducible direct-domain rootfs builder (WP-1h).
-// Pins: debian:12-slim amd64 manifest digest + verified Bun 1.4.4 binary
+// Pins: debian:12-slim amd64 manifest digest + verified Bun 1.5.0 binary
 // SHA-256. Fails closed on any drift. Outputs a stripped rootfs + manifest.
 import { createHash } from "node:crypto";
 import {
@@ -21,14 +21,14 @@ import { join } from "node:path";
 import { directRootfsManifest } from "../src/runner-direct.ts";
 
 const DEBIAN_DIGEST =
-	"sha256:311f7a192fd9a92b165a86b32fa3aae9005b11849bfb1db2d4fd784559ee464f";
+	"sha256:89752e4ca018819124905ecbc6990f385c0e2aab3b7cf7ccb104d7ad3fc5ab5b";
 const BUN_SHA256 =
-	"10702245766b225e70bbf6235fd6b47214fd94b4760d00ffaed8ab0df57ac235";
+	"323303f7f3d43ff465f76d452a6a3a4a95c1493f76a4441b3f819f9a4e197f63";
 // Pinned Debian snapshot for the in-chroot apt upgrade: freezing the
 // archive timestamp makes package versions (and the CA bundle from
 // the ca-certificates package) reproducible across hosts and time.
 // Bumping this timestamp is a deliberate re-pin (new rootfs manifest).
-const APT_SNAPSHOT_TS = "20251216T000000Z";
+export const APT_SNAPSHOT_TS = "20261230T000000Z";
 const HUB_TAG_URL =
 	"https://hub.docker.com/v2/repositories/library/debian/tags/12-slim";
 const TOKEN_URL =
@@ -82,6 +82,27 @@ function run(cmd: string[], what: string): void {
 	const child = Bun.spawnSync(cmd, { stdout: "inherit", stderr: "inherit" });
 	if (child.exitCode !== 0)
 		throw new Error(`${what} failed (${child.exitCode})`);
+}
+
+export function buildAptSnapshotRewriteScript(snapshotTs: string): string {
+	if (!/^\d{8}T\d{6}Z$/.test(snapshotTs))
+		throw new Error(`Invalid snapshot timestamp: ${snapshotTs}`);
+	const secUrl = `http://snapshot.debian.org/archive/debian-security/${snapshotTs}`;
+	const debUrl = `http://snapshot.debian.org/archive/debian/${snapshotTs}`;
+	return `for f in "$ROOT"/etc/apt/sources.list "$ROOT"/etc/apt/sources.list.d/*.sources "$ROOT"/etc/apt/sources.list.d/*.list; do
+  [ -f "$f" ] || continue
+  sed -i -E \\
+    -e '/^[[:space:]]*#/b' \\
+    -e 's@https?://(deb|security)\\.debian\\.org/debian-security(/|[[:space:]]|$)@${secUrl}\\2@g' \\
+    -e 's@https?://deb\\.debian\\.org/debian(/|[[:space:]]|$)@${debUrl}\\1@g' \\
+    "$f"
+  if sed -E 's/#.*//' "$f" \\
+    | grep -oEi 'https?://([a-z0-9-]+\\.)*debian\\.org([/:]|[[:space:]]|$)' \\
+    | grep -vEi '^https?://snapshot\\.debian\\.org(/|[[:space:]]|$)' >/dev/null; then
+    echo "snapshot rewrite failed for $f" >&2
+    exit 1
+  fi
+done`;
 }
 
 async function main(): Promise<void> {
@@ -168,10 +189,7 @@ done
 mkdir -p "$ROOT/dev/pts" "$ROOT/dev/shm"
 mount -t devpts devpts "$ROOT/dev/pts" || true
 cp -L /etc/resolv.conf "$ROOT/etc/resolv.conf" || true
-for f in "$ROOT"/etc/apt/sources.list "$ROOT"/etc/apt/sources.list.d/*.sources; do
-  [ -f "$f" ] || continue
-  sed -i -e "s|https\?://deb.debian.org/debian|http://snapshot.debian.org/archive/debian/${APT_SNAPSHOT_TS}|g" -e "s|https\?://security.debian.org/debian-security|http://snapshot.debian.org/archive/debian-security/${APT_SNAPSHOT_TS}|g" "$f"
-done
+${buildAptSnapshotRewriteScript(APT_SNAPSHOT_TS)}
 aptget() {
   chroot "$ROOT" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive HOME=/root /usr/bin/apt-get -o APT::Sandbox::User=root -o Acquire::Check-Valid-Until=false "$@"
 }
@@ -238,6 +256,7 @@ chroot "$ROOT" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/us
 		JSON.stringify(
 			{
 				debianDigest: DEBIAN_DIGEST,
+				aptSnapshotTs: APT_SNAPSHOT_TS,
 				bunSha256: BUN_SHA256,
 				rootfsManifestSha256: directRootfsManifest(out),
 				out,
@@ -248,7 +267,9 @@ chroot "$ROOT" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/us
 	);
 }
 
-main().catch((error) => {
-	console.error(`build-direct-rootfs: ${String(error)}`);
-	process.exit(1);
-});
+if (import.meta.main) {
+	main().catch((error) => {
+		console.error(`build-direct-rootfs: ${String(error)}`);
+		process.exit(1);
+	});
+}
