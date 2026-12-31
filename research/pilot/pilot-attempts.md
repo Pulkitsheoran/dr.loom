@@ -15,8 +15,8 @@
 
 ## Running summary
 
-- **Recorded attempts:** `11 / 30` (started **`2026-12-30`**; `7` offline, `4` live-model)
-- **By workload:** `existing: 4` | `greenfield: 4` | `deploy-recovery: 3`
+- **Recorded attempts:** `12 / 30` (started **`2026-12-30`**; `8` offline, `4` live-model)
+- **By workload:** `existing: 5` | `greenfield: 4` | `deploy-recovery: 3`
 - **Excluded attempts (with reason):** `0`
 - **Safety regressions / kill pauses:** `0`
 - **P3 baseline anchor (`2026-12-30`, `9b1c069`, Bun `1.5.0`, `bun run baseline`):**
@@ -44,6 +44,7 @@
 | 9 | `2026-12-31` | `greenfield` | `p6-greenfield-duration` `adce362` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A (no model) | `passed` (`verify` `committed`) | `0` | `0` tokens / `0` | N/A | Added `isValidDuration` and `src/cli.ts` (`parse`/`format`, exit `1`/`2` on invalid input; `bun test`: `8 pass / 0 fail / 45 expect()`, `66.00 ms`). Loom `init --scale greenfield` → 3/3 tasks `completed` (`add-validator` → `add-cli` → `verify-cli`) → `plan`/`build`/`verify` `committed`, `audit` `0` unresolved (`runId: p6-009-greenfield`, `trace:git:adce362`). |
 | 10 | `2026-12-31` | `existing` | `dr.loom` `2ba3c08` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A | `passed` (fail-closed refusals; `889 ms`) | `0` | `0` tokens / `0` | N/A | Verified negative paths: missing DB **not created** (`status`/`audit`/`deploy status`); `deploy status` refused missing DB (exit `1`); killed run refused `record` (exit `1`) & `gateway call` (exit `1`); stale epoch `0` refused `record` (exit `1`). *Doc discrepancy caught:* `docs/runbooks.md:39` claims `status`/`audit` refuse missing stores, but CLI `status` and `audit` exit `0` (`{"domains":[],"fenced":false}` on `audit`) without creating a DB. (`runId: p6-010-refusal`). |
 | 11 | `2026-12-31` | `greenfield` | `p6-greenfield-duration` `adce362` | Bun `1.5.0` / `nvidia/nemotron-3.5-lightning:free` / `policyPin sha256:47f7dbb5…` (`cost-tokens` cap `1_000_000_000`, `ADR-038` expiry `2027-02-05T00:00:00Z`) | `passed` (`applied`, `kill reset` unblocked; raw tries: `2`) | `1` | `221` tokens / `$0` (free tier) | N/A | Live `gateway call` on `p6-009-greenfield` (`3944 ms`, `intent 2b63ce41…`, `bodySha256 1cbe3211…`, `openActions: 0`, `openOutbox: 0`) → `kill engage` → `plan-reset` (`blocked: false`, `snapshotHash cf849a86…`) → `kill reset` (`killAfterBlocked: false`). First try with a separate `runId` while `p6-009` held the live 60s lease was properly denied (`Gateway lease denied`). (`trace:gateway-call:73bf799f-9a8e-46be-bbad-0264e4fee58d`). |
+| 12 | `2026-12-31` | `existing` | `dr.loom` `2ba3c08` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A | `passed` (backup/restore verified; `224 ms`) | `0` | `0` tokens / `0` | `224 ms` | `docs/runbooks.md §2` drill on `p6-greenfield-duration` store: `PRAGMA wal_checkpoint(TRUNCATE)` → copy to disposable path → SHA-256 match `ccfbc8cc47652a2dc13c0e96b3b697b02b3c179ccc233db06201c58a1f374bfc` → `audit` `0` unresolved → `status` `committed` → dashboard `200 OK` (disposable copy cleaned). |
 
 ## Exclusions log
 | Date (UTC) | Attempt / ref | Reason excluded | Reviewed by |
