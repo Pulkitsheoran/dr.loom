@@ -5,7 +5,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import {
 	checkCostBudget,
+	getAction,
 	isKilled,
+	recordFinish,
 	recordUsage,
 	type SyntheticOutboxAdapter,
 	type WriteContext,
@@ -356,6 +358,40 @@ export interface GatewayOutboxAdapterArgs {
 	 * a lost-ack retry returns the recorded result without redispatch
 	 * or a second settle. */
 	callLog?: Map<string, GatewayCallResult>;
+}
+
+/**
+ * Closes a `fixture:gateway` audit action once its outbox intent reaches a
+ * terminal state (`applied` -> `completed`, `cancelled` -> `failed`).
+ * Leaves `unknown`/unsettled actions `pending` so the run stays fenced.
+ * No-op if the action is not in `allowed`/`pending`.
+ */
+export function finishGatewayActionIfPending(
+	db: Database,
+	args: {
+		runId: string;
+		threadId: string;
+		actionId: string;
+		actor: string;
+		outcome: "completed" | "failed";
+		evidenceRef: string;
+	},
+): void {
+	const action = getAction(db, {
+		runId: args.runId,
+		threadId: args.threadId,
+		actionId: args.actionId,
+	});
+	if (action?.decision === "allowed" && action.outcome === "pending") {
+		recordFinish(db, {
+			runId: args.runId,
+			threadId: args.threadId,
+			actionId: args.actionId,
+			actor: args.actor,
+			outcome: args.outcome,
+			evidenceRef: args.evidenceRef,
+		});
+	}
 }
 
 /**

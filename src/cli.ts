@@ -24,6 +24,7 @@ import {
 import { checkFrameworkInstallation } from "./framework.ts";
 import {
 	createHttpsGatewayTransport,
+	finishGatewayActionIfPending,
 	GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT,
 	GATEWAY_FIXTURE_MODEL,
 	GATEWAY_FIXTURE_TOKEN_CAP,
@@ -787,6 +788,17 @@ async function main(): Promise<void> {
 				};
 				await relayBatch(db, ctx, policy, adapter);
 				const row = getOutbox(db, intentId);
+				if (row?.state === "applied") {
+					finishGatewayActionIfPending(db, {
+						runId: ctx.runId,
+						threadId: ctx.threadId,
+						actionId,
+						actor: "agent:gateway-ledger",
+						outcome: "completed",
+						evidenceRef:
+							row.attempts[0]?.evidenceRef ?? `trace:gateway-call:${callId}`,
+					});
+				}
 				const result = callLog.get(callId);
 				const budget = getBudget(db, ctx.runId, "cost-tokens");
 				emit(
@@ -849,6 +861,16 @@ async function main(): Promise<void> {
 					actor,
 					evidenceRef,
 				});
+				if (reconciled.state === "applied") {
+					finishGatewayActionIfPending(db, {
+						runId: row.runId,
+						threadId: row.threadId,
+						actionId: row.actionId,
+						actor,
+						outcome: "completed",
+						evidenceRef,
+					});
+				}
 				emit(
 					{ intentId, state: reconciled.state, outcome, evidenceRef },
 					`Gateway intent ${label(intentId)} reconciled: ${reconciled.state}`,
@@ -897,6 +919,16 @@ async function main(): Promise<void> {
 					actor,
 					evidenceRef,
 				});
+				if (cancelled.state === "cancelled") {
+					finishGatewayActionIfPending(db, {
+						runId: existing.runId,
+						threadId: existing.threadId,
+						actionId: existing.actionId,
+						actor,
+						outcome: "failed",
+						evidenceRef,
+					});
+				}
 				emit(
 					{ intentId, state: cancelled.state, evidenceRef },
 					`Gateway intent ${label(intentId)} cancelled: ${cancelled.state}`,

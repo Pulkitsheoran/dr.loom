@@ -1683,6 +1683,14 @@ test("gateway reconcile applies a trusted human outcome to an unknown intent", a
 		const reopened = s.openExistingDb(path, true);
 		try {
 			expect(s.getOutbox(reopened, intent.intentId)?.state).toBe("applied");
+			expect(s.listOpenActions(reopened, { runId: "r1" })).toHaveLength(1);
+			expect(
+				s.getAction(reopened, {
+					runId: "r1",
+					threadId: "main",
+					actionId: intent.actionId,
+				})?.outcome,
+			).toBe("completed");
 		} finally {
 			reopened.close();
 		}
@@ -1745,6 +1753,14 @@ test("gateway cancel abandons a pending gateway intent for a human actor only", 
 			expect(s.listUnresolvedOutbox(reopened, { runId: "gw1" })).toHaveLength(
 				0,
 			);
+			expect(s.listOpenActions(reopened, { runId: "gw1" })).toHaveLength(0);
+			expect(
+				s.getAction(reopened, {
+					runId: "gw1",
+					threadId: "main",
+					actionId: intent.actionId,
+				})?.outcome,
+			).toBe("failed");
 		} finally {
 			reopened.close();
 		}

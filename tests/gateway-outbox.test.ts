@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
+import { finishGatewayActionIfPending } from "../src/gateway.ts";
 import * as s from "../src/index.ts";
 import { frameworkFixture } from "./fixtures/framework.ts";
 import { relayPolicy } from "./fixtures/relay-policy.ts";
@@ -288,6 +289,74 @@ test("adapter rejects malformed payloads without reaching transport", async () =
 		);
 		expect(calls).toBe(0);
 		expect(s.getBudget(db, "r1", "cost-tokens")?.used).toBe(0);
+	} finally {
+		db.close();
+	}
+});
+
+test("finishGatewayActionIfPending closes allowed/pending idempotently and skips non-allowed actions", () => {
+	const { db } = setup();
+	try {
+		const allowedId = "00000000-0000-4000-8000-000000000201";
+		const pendingId = "00000000-0000-4000-8000-000000000202";
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: allowedId,
+			action: "fixture:gateway",
+			actor: "agent:gateway-ledger",
+			tier: "standard",
+		});
+		s.recordVerdict(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: allowedId,
+			actor: "human:op",
+			decision: "allowed",
+			evidenceRef: "approval:gw",
+		});
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: pendingId,
+			action: "fixture:gateway",
+			actor: "agent:gateway-ledger",
+			tier: "standard",
+		});
+		finishGatewayActionIfPending(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: allowedId,
+			actor: "agent:gateway-ledger",
+			outcome: "completed",
+			evidenceRef: "trace:gateway-call:1",
+		});
+		// Second call is a no-op once closed.
+		finishGatewayActionIfPending(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: allowedId,
+			actor: "agent:gateway-ledger",
+			outcome: "failed",
+			evidenceRef: "trace:gateway-call:2",
+		});
+		// Non-allowed (still pending decision) is left untouched.
+		finishGatewayActionIfPending(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: pendingId,
+			actor: "agent:gateway-ledger",
+			outcome: "failed",
+			evidenceRef: "trace:gateway-call:3",
+		});
+		expect(
+			s.getAction(db, { runId: "r1", threadId: "main", actionId: allowedId })
+				?.outcome,
+		).toBe("completed");
+		expect(
+			s.getAction(db, { runId: "r1", threadId: "main", actionId: pendingId })
+				?.outcome,
+		).toBe("pending");
 	} finally {
 		db.close();
 	}
