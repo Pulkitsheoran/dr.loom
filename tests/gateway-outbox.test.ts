@@ -393,6 +393,7 @@ import { finishGatewayActionIfPending } from "./src/gateway.ts";
 const db = openExistingDb(${JSON.stringify(path)});
 db.exec("PRAGMA busy_timeout = 5000");
 try {
+  process.stdout.write("ready\\n");
   finishGatewayActionIfPending(db, {
     runId: ${JSON.stringify(ctx.runId)},
     threadId: ${JSON.stringify(ctx.threadId)},
@@ -405,7 +406,17 @@ try {
 				],
 				{ stdout: "pipe", stderr: "pipe" },
 			);
-			await Bun.sleep(100);
+			const reader = child.stdout.getReader();
+			let ready = "";
+			const decoder = new TextDecoder();
+			while (!ready.includes("ready\n")) {
+				const { value, done } = await reader.read();
+				if (done) break;
+				ready += decoder.decode(value, { stream: true });
+			}
+			reader.releaseLock();
+			expect(ready).toContain("ready\n");
+			await Bun.sleep(25);
 			s.recordFinish(db, {
 				runId: ctx.runId,
 				threadId: ctx.threadId,

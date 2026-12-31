@@ -252,8 +252,10 @@ try {
 						evidenceRef:
 							row.attempts[0]?.evidenceRef ?? `trace:gateway-call:${callId}`,
 					});
-				}
-				if (row?.state === "applied" && result && result.usageTokens > 0) {
+					if (!result || result.usageTokens <= 0)
+						throw new Error(
+							`${lane.name} rep ${rep} gateway applied without positive usageTokens`,
+						);
 					applied = result;
 				} else {
 					failedAttempts.set(
