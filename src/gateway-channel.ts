@@ -374,7 +374,9 @@ export function createGatewayChannel(deps: GatewayChannelDeps) {
 					actionId,
 					actor: deps.supervisorActor,
 					outcome: "completed",
-					evidenceRef: `trace:gateway-call:${frame.callId}`,
+					evidenceRef:
+						row.attempts[0]?.evidenceRef ??
+						`trace:gateway-call:${frame.callId}`,
 				});
 			}
 			if (row?.state !== "applied" || !result)

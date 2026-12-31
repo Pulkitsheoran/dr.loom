@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { finishGatewayActionIfPending } from "../../src/gateway.ts";
 import * as s from "../../src/index.ts";
 
 // P4 real-cost repeats (lab-gated, spends real allowance):
@@ -241,6 +242,17 @@ try {
 				gatewayMs = Math.round(performance.now() - gwStart);
 				const row = s.getOutbox(db, intentId);
 				const result = callLog.get(callId);
+				if (row?.state === "applied") {
+					finishGatewayActionIfPending(db, {
+						runId: RUN_ID,
+						threadId: THREAD,
+						actionId,
+						actor: "agent:real-baseline",
+						outcome: "completed",
+						evidenceRef:
+							row.attempts[0]?.evidenceRef ?? `trace:gateway-call:${callId}`,
+					});
+				}
 				if (row?.state === "applied" && result && result.usageTokens > 0) {
 					applied = result;
 				} else {
@@ -248,11 +260,21 @@ try {
 						lane.name,
 						(failedAttempts.get(lane.name) ?? 0) + 1,
 					);
-					s.cancelOutbox(db, ctx, {
+					const cancelled = s.cancelOutbox(db, ctx, {
 						intentId,
 						actor: "human:operator",
 						evidenceRef: "trace:gateway-cancel:real-baseline-retry",
 					});
+					if (cancelled.state === "cancelled") {
+						finishGatewayActionIfPending(db, {
+							runId: RUN_ID,
+							threadId: THREAD,
+							actionId,
+							actor: "human:operator",
+							outcome: "failed",
+							evidenceRef: "trace:gateway-cancel:real-baseline-retry",
+						});
+					}
 				}
 			}
 			assert.ok(
