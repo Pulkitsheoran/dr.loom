@@ -361,3 +361,78 @@ test("finishGatewayActionIfPending closes allowed/pending idempotently and skips
 		db.close();
 	}
 });
+
+test("finishGatewayActionIfPending runs atomically under a concurrent writer and unblocks kill reset", async () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "gw-race.sqlite");
+		const { db, ctx, actionId } = setup(path);
+		try {
+			const intent = enqueue(db, ctx, actionId, "call-race", '{"ok":true}');
+			const adapter = s.gatewayOutboxAdapter({
+				db,
+				ctx,
+				operationId: "fixture.echo",
+				allowlist,
+				allowanceExpiresAt: T0 + 3_600_000,
+				transport: async () => ({ status: 200, body: "ok", usageTokens: 10 }),
+			});
+			await s.relayBatch(db, ctx, relayPolicy(db), adapter);
+			const row = s.getOutbox(db, intent.intentId);
+			expect(row?.state).toBe("applied");
+			const evidenceRef =
+				row?.attempts[0]?.evidenceRef ?? "trace:gateway-call:call-race";
+			// Hold BEGIN IMMEDIATE so a racing closer must wait until our finish commits.
+			db.exec("BEGIN IMMEDIATE");
+			const child = Bun.spawn(
+				[
+					process.execPath,
+					"-e",
+					`import { openExistingDb } from "./src/index.ts";
+import { finishGatewayActionIfPending } from "./src/gateway.ts";
+const db = openExistingDb(${JSON.stringify(path)});
+db.exec("PRAGMA busy_timeout = 5000");
+try {
+  finishGatewayActionIfPending(db, {
+    runId: ${JSON.stringify(ctx.runId)},
+    threadId: ${JSON.stringify(ctx.threadId)},
+    actionId: ${JSON.stringify(actionId)},
+    actor: "agent:gateway-ledger",
+    outcome: "completed",
+    evidenceRef: ${JSON.stringify(evidenceRef)},
+  });
+} finally { db.close(); }`,
+				],
+				{ stdout: "pipe", stderr: "pipe" },
+			);
+			await Bun.sleep(100);
+			s.recordFinish(db, {
+				runId: ctx.runId,
+				threadId: ctx.threadId,
+				actionId,
+				actor: "agent:gateway-ledger",
+				outcome: "completed",
+				evidenceRef,
+			});
+			db.exec("COMMIT");
+			const exitCode = await child.exited;
+			expect(exitCode).toBe(0);
+			expect(await new Response(child.stderr).text()).toBe("");
+			s.engageKill(db, {
+				scope: `run:${ctx.runId}`,
+				actor: "human:op",
+				reason: "post-gateway reset check",
+				evidenceRef: "trace:kill:gw-race",
+				synthetic: true,
+			});
+			expect(
+				s.prepareKillReset(db, { scope: `run:${ctx.runId}` }).blocked,
+			).toBe(false);
+		} finally {
+			if (db.inTransaction) db.exec("ROLLBACK");
+			db.close();
+		}
+	} finally {
+		fixture.close();
+	}
+});
