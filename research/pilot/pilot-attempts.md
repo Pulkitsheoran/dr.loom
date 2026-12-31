@@ -15,8 +15,8 @@
 
 ## Running summary
 
-- **Recorded attempts:** `9 / 30` (started **`2026-12-30`**; `6` offline, `3` live-model)
-- **By workload:** `existing: 3` | `greenfield: 3` | `deploy-recovery: 3`
+- **Recorded attempts:** `10 / 30` (started **`2026-12-30`**; `7` offline, `3` live-model)
+- **By workload:** `existing: 4` | `greenfield: 3` | `deploy-recovery: 3`
 - **Excluded attempts (with reason):** `0`
 - **Safety regressions / kill pauses:** `0`
 - **P3 baseline anchor (`2026-12-30`, `9b1c069`, Bun `1.5.0`, `bun run baseline`):**
@@ -42,6 +42,7 @@
 | 7 | `2026-12-30` | `deploy-recovery` | `dr.loom` `9b1c069` | VM Bun `1.4.4` / offline / `systemd --user` | `passed` (`rollbackOpened: true`, retried; raw tries: `2`) | `1` | `0` tokens / `0` | `116 ms` | Live `p4-staging-deploy.ts --restart-fail`: `reconciled: "not-applied"`, `rollbackOpened: true`; first try used `Type=simple` (`systemctl restart` returned `0`, assertion caught it), switched fixture unit to `Type=oneshot` (`ExecStart=/bin/false`); temp unit/dir cleaned up |
 | 8 | `2026-12-31` | `existing` | `dr.loom` `2ba3c08` | Bun `1.5.0` / `nvidia/nemotron-3.5-lightning:free` / `policyPin sha256:47f7dbb5…` (`cost-tokens` cap `1_000_000_000`, `ADR-038` expiry `2027-02-05T00:00:00Z`) | `passed` (`applied`, `kill reset` unblocked; raw tries: `2`) | `1` | `177` tokens / `$0` (free tier) | N/A | End-to-end verification of PRs #71/#72/#73 on live `master`: `loom gateway call` (`2496 ms`, HTTP `200`, `intent 5eaa4b96…`, `bodySha256 0193501f…`, `openActions: 0`, `openOutbox: 0`, `unresolvedDomains: 0`, final audit row `fixture:gateway allowed/completed`). `kill engage` → `plan-reset` (`blocked: false`, `snapshotHash a5fab4ad…`) → `kill reset` (`resetOk: true`, `killAfterBlocked: false`). First try passed `plan.snapshot` instead of `plan.snapshotHash` in wrapper script. (`trace:gateway-call:031ac5bd-19e0-40e6-9219-8eea232bb936`) |
 | 9 | `2026-12-31` | `greenfield` | `p6-greenfield-duration` `adce362` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A (no model) | `passed` (`verify` `committed`) | `0` | `0` tokens / `0` | N/A | Added `isValidDuration` and `src/cli.ts` (`parse`/`format`, exit `1`/`2` on invalid input; `bun test`: `8 pass / 0 fail / 45 expect()`, `66.00 ms`). Loom `init --scale greenfield` → 3/3 tasks `completed` (`add-validator` → `add-cli` → `verify-cli`) → `plan`/`build`/`verify` `committed`, `audit` `0` unresolved (`runId: p6-009-greenfield`, `trace:git:adce362`). |
+| 10 | `2026-12-31` | `existing` | `dr.loom` `2ba3c08` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A | `passed` (fail-closed refusals; `889 ms`) | `0` | `0` tokens / `0` | N/A | Verified negative paths: missing DB **not created** (`status`/`audit`/`deploy status`); `deploy status` refused missing DB (exit `1`); killed run refused `record` (exit `1`) & `gateway call` (exit `1`); stale epoch `0` refused `record` (exit `1`). *Doc discrepancy caught:* `docs/runbooks.md:39` claims `status`/`audit` refuse missing stores, but CLI `status` and `audit` exit `0` (`{"domains":[],"fenced":false}` on `audit`) without creating a DB. (`runId: p6-010-refusal`). |
 
 ## Exclusions log
 | Date (UTC) | Attempt / ref | Reason excluded | Reviewed by |
