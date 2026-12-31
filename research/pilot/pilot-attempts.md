@@ -31,6 +31,7 @@
 > required by `SPEC.md` P6 §5 were not captured on `#1–#7` — record them from
 > `#8` onward. Attempts `#5–#7` ran on VM Bun `1.4.4` (pre-rebuild vs target
 > `1.5.0` control-plane matrix).
+
 | # | Date (UTC) | Workload | Repo ref / SHA | Bun / model / policy pin | Outcome | Interventions | Tokens / cost | Recovery time | Notes / evidence ref |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `2026-12-30` | `existing` | `dr.loom` `9b1c069` | Bun `1.5.0` / offline (no model) / schema `v14` | `passed` (`committed`) | `0` | `0` tokens / `0` | N/A | Kickoff baseline: `init` → `task create/claim/complete` → `committed` → CLI `status`/`audit`/`kill status` + dashboard `200 OK` (`183 ms`, throwaway DB cleaned) |
@@ -47,6 +48,7 @@
 | 12 | `2026-12-31` | `existing` | `dr.loom` `2ba3c08` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A | `passed` (backup/restore verified; `224 ms`) | `0` | `0` tokens / `0` | `224 ms` | `docs/runbooks.md §2` drill on `p6-greenfield-duration` store: `PRAGMA wal_checkpoint(TRUNCATE)` → copy to disposable path → SHA-256 match `ccfbc8cc47652a2dc13c0e96b3b697b02b3c179ccc233db06201c58a1f374bfc` → `audit` `0` unresolved → `status` `committed` → dashboard `200 OK` (disposable copy cleaned). |
 
 ## Exclusions log
+
 | Date (UTC) | Attempt / ref | Reason excluded | Reviewed by |
 | --- | --- | --- | --- |
 | *(none yet)* | — | — | — |

@@ -10,12 +10,12 @@
 
 | Criterion (`ROADMAP.md §P6`) | Required evidence | State |
 | --- | --- | --- |
-| Observation duration (≥4 active weeks) | Dated entries in [pilot-attempts.md](pilot-attempts.md) (`2026-12-30` → `>= 2027-01-27`) | **IN PROGRESS** (day 1: `2026-12-30`) |
+| Observation duration (≥4 active weeks) | Dated entries in [pilot-attempts.md](pilot-attempts.md) (`2026-12-30` → `>= 2027-01-27`) | **IN PROGRESS** (day 2: `2026-12-30` → `2026-12-31`) |
 | Supervised attempts (≥30, full denominator) | Attempt ledger + exclusions + P3 baseline comparison (`bun run baseline` recorded `2026-12-30`, 8/8 lanes 0 failures, `34–39 ms` median) | **IN PROGRESS** (`12 / 30`: `8` offline, `4` live OpenRouter) |
 | 3 representative workloads | Existing change (Loom), greenfield TS/Bun utility, `systemd --user` deploy/recovery | **IN PROGRESS** (`3 / 3` active: `existing`, `greenfield`, `deploy-recovery`) |
 | Blind non-author operator drill | [operator-drill.md](operator-drill.md) (`1A` install, status/resume, backup/restore) | **PENDING** |
 | Pre-GA RC prep (`4A`) | `G4 R-003` cleanup (`--reason promote`, unused `confirm --artifact-root`) done (PR #68 `9b1c069`); direct rootfs rebuilt to `30952d98…` (`Bun 1.5.0`, `ADR-039`; minimized seccomp `4d3230dc…` re-qual & Docker `LOOM_LAB_IMAGE` alignment pending) | **IN PROGRESS** |
-| Mandatory deterministic, integration, deploy & golden suites green on RC | Fresh CI + coverage (`>= 97.13% / 93.93%`) + `drill` + `p4-deploy-golden` + live staging deploy | **PENDING** |
+| Mandatory deterministic, integration, deploy & golden suites green on RC | Fresh CI + coverage (`>= 97.13% / 93.93%` on `src/` & fixtures; note `All files` reports `92.15% / 89.17%` since PR #69 began importing `scripts/build-direct-rootfs.ts`, `12.50% / 12.85%`) + `drill` + `p4-deploy-golden` + live staging deploy | **PENDING** |
 | Zero open Critical/High security, data-loss, false-completion, or control failures | `bun audit` + `gitleaks` (`dir`+`git`) + fresh Trivy scan + defect register | **PENDING** |
 | Independent boundary review & sign-off | `ishan-reviewer` report + Ishan disposition + product-owner & operator sign-off | **PENDING** |
 | Release notes, limitations, support matrix & runbooks | Published alongside frozen RC artifact | **PENDING** |
