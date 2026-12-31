@@ -15,8 +15,8 @@
 
 ## Running summary
 
-- **Recorded attempts:** `7 / 30` (started **`2026-12-30`**; `5` offline, `2` live-model)
-- **By workload:** `existing: 2` | `greenfield: 2` | `deploy-recovery: 3`
+- **Recorded attempts:** `8 / 30` (started **`2026-12-30`**; `5` offline, `3` live-model)
+- **By workload:** `existing: 3` | `greenfield: 2` | `deploy-recovery: 3`
 - **Excluded attempts (with reason):** `0`
 - **Safety regressions / kill pauses:** `0`
 - **P3 baseline anchor (`2026-12-30`, `9b1c069`, Bun `1.5.0`, `bun run baseline`):**
@@ -41,6 +41,7 @@
 | 5 | `2026-12-30` | `deploy-recovery` | `dr.loom` `9b1c069` | VM Bun `1.4.4` / offline / `systemd --user` | `passed` (`restored: true`) | `0` | `0` tokens / `0` | `1870 ms` | Live `p4-staging-deploy.ts` default: `v1` (`1c7647d3f71c`) → unhealthy `v2` (`05c9a355c81f`) → rollback `v1`; unit left `active` (`v1-ok`), temp unit/dir cleaned up |
 | 6 | `2026-12-30` | `deploy-recovery` | `dr.loom` `9b1c069` | VM Bun `1.4.4` / offline / `systemd --user` | `passed` (`escalated: true`) | `0` | `0` tokens / `0` | `1428 ms` | Live `p4-staging-deploy.ts --double-fail`: double-failed rollback escalated with `siblingFenced: true`; temp unit/dir cleaned up |
 | 7 | `2026-12-30` | `deploy-recovery` | `dr.loom` `9b1c069` | VM Bun `1.4.4` / offline / `systemd --user` | `passed` (`rollbackOpened: true`, retried; raw tries: `2`) | `1` | `0` tokens / `0` | `116 ms` | Live `p4-staging-deploy.ts --restart-fail`: `reconciled: "not-applied"`, `rollbackOpened: true`; first try used `Type=simple` (`systemctl restart` returned `0`, assertion caught it), switched fixture unit to `Type=oneshot` (`ExecStart=/bin/false`); temp unit/dir cleaned up |
+| 8 | `2026-12-31` | `existing` | `dr.loom` `2ba3c08` | Bun `1.5.0` / `nvidia/nemotron-3.5-lightning:free` / `policyPin sha256:47f7dbb5…` (`cost-tokens` cap `1_000_000_000`, `ADR-038` expiry `2027-02-05T00:00:00Z`) | `passed` (`applied`, `kill reset` unblocked; raw tries: `2`) | `1` | `177` tokens / `$0` (free tier) | N/A | End-to-end verification of PRs #71/#72/#73 on live `master`: `loom gateway call` (`2496 ms`, HTTP `200`, `intent 5eaa4b96…`, `bodySha256 0193501f…`, `openActions: 0`, `openOutbox: 0`, `unresolvedDomains: 0`, final audit row `fixture:gateway allowed/completed`). `kill engage` → `plan-reset` (`blocked: false`, `snapshotHash a5fab4ad…`) → `kill reset` (`resetOk: true`, `killAfterBlocked: false`). First try passed `plan.snapshot` instead of `plan.snapshotHash` in wrapper script. (`trace:gateway-call:031ac5bd-19e0-40e6-9219-8eea232bb936`) |
 
 ## Exclusions log
 
