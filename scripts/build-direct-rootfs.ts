@@ -97,8 +97,8 @@ export function buildAptSnapshotRewriteScript(snapshotTs: string): string {
     -e 's@https?://deb\\.debian\\.org/debian(/|[[:space:]]|$)@${debUrl}\\1@g' \\
     "$f"
   if sed -E 's/#.*//' "$f" \\
-    | grep -oEi 'https?://([a-z0-9-]+\\.)*debian\\.org(/|[[:space:]]|$)' \\
-    | grep -vqEi '^https?://snapshot\\.debian\\.org(/|[[:space:]]|$)'; then
+    | grep -oEi 'https?://([a-z0-9-]+\\.)*debian\\.org([/:]|[[:space:]]|$)' \\
+    | grep -vEi '^https?://snapshot\\.debian\\.org(/|[[:space:]]|$)' >/dev/null; then
     echo "snapshot rewrite failed for $f" >&2
     exit 1
   fi

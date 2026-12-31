@@ -125,10 +125,11 @@ test("fails closed without corrupting debian-debug paths", () => {
 	expect(res.after[list]).not.toContain(`${APT_SNAPSHOT_TS}-debug`);
 });
 
-test("fails closed on non-canonical debian mirrors and bare hosts", () => {
+test("fails closed on non-canonical debian mirrors, ports, and bare hosts", () => {
 	for (const line of [
 		"deb http://cdn-fastly.deb.debian.org/debian bookworm main\n",
 		"deb http://ftp.us.debian.org/debian bookworm main\n",
+		"deb http://deb.debian.org:80/debian bookworm main\n",
 		"URIs: http://security.debian.org\n",
 		"deb http://security.debian.org/other bookworm main\n",
 	]) {
@@ -136,6 +137,21 @@ test("fails closed on non-canonical debian mirrors and bare hosts", () => {
 		expect(res.exitCode).toBe(1);
 		expect(res.stderr).toContain("snapshot rewrite failed");
 	}
+});
+
+test("fails closed on large files with an early non-snapshot mirror under pipefail", () => {
+	const list = "etc/apt/sources.list";
+	const content = [
+		"deb http://ftp.us.debian.org/debian bookworm main",
+		...Array.from(
+			{ length: 5000 },
+			() => "deb http://deb.debian.org/debian bookworm main",
+		),
+		"",
+	].join("\n");
+	const res = runRewrite({ [list]: content });
+	expect(res.exitCode).toBe(1);
+	expect(res.stderr).toContain("snapshot rewrite failed");
 });
 
 test("ignores inline comments during fail-closed check", () => {
