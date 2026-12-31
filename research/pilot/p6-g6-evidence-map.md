@@ -24,6 +24,6 @@
 
 | Item | Date / trigger | Action |
 | --- | --- | --- |
-| Trivy `0.77.0` DB `c75e2e02…` | **`2026-12-31T07:18:06Z`** | `wp1scan9` (`scan9.json` `799d35e6…`, 239 findings, 0 fixable) refreshed `2026-12-30`; rescan daily / before `NextUpdate` |
+| Trivy `0.77.0` DB `c75e2e02…` | **`2026-12-31T07:18:06Z`** | `wp1scan9` (DB `c75e2e029219c485155279b0aaa13a5056faaafc23a1349d1429d949f1337a22`, `scan9.json` `799d35e6d2ccaaf1b2a84bf6e92bf835adff367a56d9c9d550d492cd78d37cc2`, 239 findings, 0 fixable) refreshed `2026-12-30`; rescan daily / before `NextUpdate` |
 | Named HIGH CVE exception (`CVE-2026-146838`) | **`2027-01-11`** | Re-evaluate unfixed `libc-bin`/`libc6` exceptions |
 | OpenRouter fixture allowance | **`2027-02-05T00:00:00Z`** | Extend or retire before expiry (`ADR-038`) |

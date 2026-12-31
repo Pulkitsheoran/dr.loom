@@ -4015,3 +4015,13 @@ paid-billing authority**. `GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT` extended from
 `2027-01-08T00:00:00Z` to `2027-02-05T00:00:00Z` (`src/gateway.ts`). Any safety
 regression pauses pilot admission via `loom kill engage`. Owner: project
 owner / Ishan Singh (blind drill + RC/G6 sign-off).
+
+**Scan refresh 2026-12-30 (`wp1scan9`):** Trivy `0.77.0` DB
+`c75e2e029219c485155279b0aaa13a5056faaafc23a1349d1429d949f1337a22` (`UpdatedAt
+2026-12-30T07:18:06Z`, `NextUpdate 2026-12-31T07:18:06Z`), `scan9.json`
+`799d35e6d2ccaaf1b2a84bf6e92bf835adff367a56d9c9d550d492cd78d37cc2`, against
+manifest `0cdf75fb…`: 239 findings (`CRITICAL: 1, HIGH: 11, MEDIUM: 108, LOW:
+99, UNKNOWN: 20`), 0 fixable (`+8` unfixed `UNKNOWN` in `libssl3`/`openssl`
+`3.0.22-1~deb12u2`: `CVE-2026-72896`, `CVE-2026-107495`, `CVE-2026-133887`,
+`CVE-2026-136763`; `0` removed, `0` reclassified vs `wp1scan8`). Decision 1
+bar still passes; `CVE-2026-146838` review date `2027-01-11` unchanged.

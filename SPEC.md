@@ -1246,7 +1246,9 @@ Full rationale and options live in
    `0cdf75fb…`: Bun `1.4.4` (rebuild/alignment folded into RC prep).
    OpenRouter free-tier fixture allowance extended to **`2027-02-05T00:00:00Z`**
    (`src/gateway.ts`, hard `cost-tokens` cap). Latest Trivy `wp1scan9` DB
-   `c75e2e02…` (`NextUpdate 2026-12-31T07:18:06Z`, `scan9.json` `799d35e6…`,
+   `c75e2e029219c485155279b0aaa13a5056faaafc23a1349d1429d949f1337a22`
+   (`UpdatedAt 2026-12-30T07:18:06Z`, `NextUpdate 2026-12-31T07:18:06Z`,
+   `scan9.json` `799d35e6d2ccaaf1b2a84bf6e92bf835adff367a56d9c9d550d492cd78d37cc2`,
    239 findings, 0 fixable: `CRITICAL: 1, HIGH: 11, MEDIUM: 108, LOW: 99,
    UNKNOWN: 20`; `+8` unfixed `UNKNOWN` in `libssl3`/`openssl`
    `3.0.22-1~deb12u2`, `CVE-2026-72896`, `CVE-2026-107495`,
