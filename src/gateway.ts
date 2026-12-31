@@ -377,21 +377,23 @@ export function finishGatewayActionIfPending(
 		evidenceRef: string;
 	},
 ): void {
-	const action = getAction(db, {
-		runId: args.runId,
-		threadId: args.threadId,
-		actionId: args.actionId,
-	});
-	if (action?.decision === "allowed" && action.outcome === "pending") {
-		recordFinish(db, {
+	db.transaction(() => {
+		const action = getAction(db, {
 			runId: args.runId,
 			threadId: args.threadId,
 			actionId: args.actionId,
-			actor: args.actor,
-			outcome: args.outcome,
-			evidenceRef: args.evidenceRef,
 		});
-	}
+		if (action?.decision === "allowed" && action.outcome === "pending") {
+			recordFinish(db, {
+				runId: args.runId,
+				threadId: args.threadId,
+				actionId: args.actionId,
+				actor: args.actor,
+				outcome: args.outcome,
+				evidenceRef: args.evidenceRef,
+			});
+		}
+	}).immediate();
 }
 
 /**
