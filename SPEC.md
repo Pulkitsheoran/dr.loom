@@ -1254,9 +1254,12 @@ Full rationale and options live in
    `runner-access-worker.ts`/`runner-domain.ts`).
    OpenRouter free-tier fixture allowance extended to **`2027-02-05T00:00:00Z`**
    (`src/gateway.ts`, hard `cost-tokens` cap). Latest Trivy `wp1scan10` (DB
-   `c75e2e02…`, `NextUpdate 2026-12-31T07:18:06Z`, `scan10.json` `35f15824…`):
-   239 findings, 0 fixable (`0` diff vs `wp1scan9` in PR #70); `CVE-2026-146838`
-   review **`2027-01-11`**.
+   `c75e2e029219c485155279b0aaa13a5056faaafc23a1349d1429d949f1337a22`,
+   `NextUpdate 2026-12-31T07:18:06Z`, `scan10.json`
+   `35f15824458acbf99eabe5e264587ede38fa5309cf294d7a51f489cbfc1cc1de`):
+   239 findings, 0 fixable (`CRITICAL: 1, HIGH: 11, MEDIUM: 108, LOW: 99,
+   UNKNOWN: 20`; `0` diff vs `wp1scan9` in PR #70); `CVE-2026-146838` review
+   **`2027-01-11`**.
 3. **Architecture and file manifest.**
    - `src/gateway.ts` — extend `GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT` to
      `2027-02-05T00:00:00Z`.
